@@ -1,3 +1,36 @@
+> ## This fork: an entry for the AI4Finance Open Trading Challenge
+>
+> **Defensive Carry** is a low-volatility strategy built on FinRL-X and run on an Alpaca **paper** account by
+> scheduled GitHub Actions, with no manual intervention.
+>
+> | | |
+> |---|---|
+> | Design, reasoning and backtest | [docs/DEFENSIVE_CARRY.md](docs/DEFENSIVE_CARRY.md) |
+> | Strategy code | [src/strategies/defensive_carry/](src/strategies/defensive_carry/) |
+> | Today's status | [live/STATUS.md](live/STATUS.md) |
+> | Daily equity curve | [live/equity_curve.csv](live/equity_curve.csv), [chart](live/equity_curve.png) |
+> | Trade log | [live/trades.csv](live/trades.csv) |
+> | Decision journal, one file per session | [live/runs/](live/runs/) |
+> | What this fork changed | [FORK_CHANGES.md](FORK_CHANGES.md) |
+>
+> **In brief.** About nine tenths of the account earns the Treasury bill rate in BOXX. The rest is a sleeve of
+> sector ETFs, held only in an uptrend, weighted by inverse volatility and sized to 1% annualised account
+> volatility, with a drawdown governor on top. The return comes from carry, not from prediction, and the
+> documentation says exactly how much of the Sharpe ratio that explains.
+>
+> ```bash
+> pip install -r requirements.txt          # exact pinned versions, Python 3.11
+> pytest --cov                             # 156 tests
+> export APCA_API_KEY_ID=... APCA_API_SECRET_KEY=...   # an Alpaca paper key
+> python -m src.strategies.defensive_carry.live trade --dry-run   # plan today's orders, place nothing
+> python -m src.strategies.defensive_carry.research --ablations   # reproduce the backtest tables
+> ```
+>
+> ![Equity curve](live/equity_curve.png)
+>
+> Everything below this box is the upstream FinRL-X README, unchanged.
+
+---
 
 <div align="center">
 

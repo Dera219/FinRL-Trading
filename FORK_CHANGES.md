@@ -1,0 +1,36 @@
+# Changes in this fork
+
+This repository is a fork of
+[AI4Finance-Foundation/FinRL-Trading](https://github.com/AI4Finance-Foundation/FinRL-Trading)
+(FinRL-X), licensed under Apache-2.0. The licence is unchanged and is in
+[LICENSE](LICENSE). As section 4(b) of the licence requires, this file lists
+what was changed. Forked at upstream commit `4409abe`.
+
+## Added
+
+| Path | What |
+|---|---|
+| `src/strategies/defensive_carry/` | The Defensive Carry strategy: configuration, data, signals, risk overlay, backtest, execution, journal, command line |
+| `tests/` | The test suite (the upstream repository has none) |
+| `docs/DEFENSIVE_CARRY.md` | Design, reasoning, backtest and limits |
+| `.github/workflows/`, `.github/scripts/` | CI, the daily paper-trading job and the daily record job |
+| `live/` | Trade log, equity curve, run journals and status, written by the workflows |
+| `src/utils/logging_utils.py` | `setup_logging`. `src/main.py` imported this module but it did not exist |
+| `requirements.txt` | Exact pinned versions for the strategy, its jobs and its tests |
+| `pyproject.toml` | pytest, coverage and ruff settings |
+
+## Modified upstream files
+
+| File | Change | Why |
+|---|---|---|
+| `src/trading/alpaca_manager.py` | `OrderRequest.client_order_id`, passed through to the order payload | Lets a retried job be refused by the broker instead of placing an order twice |
+| | `get_clock`, `get_calendar`, `get_latest_price`; `after` on `get_orders`; `start` and `end` on `get_portfolio_history` | Public access to calls the strategy needs |
+| | Removed a `print` that ran on import | It wrote to stdout in every job |
+| | `except Exception as e` in the sell-price fallback | The handler referenced `e` without binding it, so it would have raised `NameError` |
+| `src/config/settings.py` | Default Alpaca base URL no longer ends in `/v2` | Request paths already start with `/v2`, so the default produced `/v2/v2/...` |
+| `requirements.txt` -> `requirements-full.txt` | Renamed, content unchanged | The original full dependency list is kept; `setup.py` and `Dockerfile` now read it |
+| `setup.py`, `Dockerfile` | Read `requirements-full.txt` | Follows the rename |
+| `README.md` | A boxed section at the top describing this fork | The upstream text below it is unchanged |
+| `.gitignore` | Added `.ruff_cache/` | |
+
+No other upstream file was changed.
