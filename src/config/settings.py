@@ -3,6 +3,9 @@ Configuration Settings Module
 ===========================
 
 Centralized configuration management using Pydantic settings.
+
+Modified in the Dera219 fork (2026-11): the default Alpaca base URL no longer
+ends in /v2. See FORK_CHANGES.md.
 """
 
 import os
@@ -32,7 +35,7 @@ class AlpacaSettings(BaseSettings):
     """Alpaca API configuration settings."""
     api_key: Optional[str] = None
     api_secret: Optional[str] = None
-    base_url: str = "https://paper-api.alpaca.markets/v2"
+    base_url: str = "https://paper-api.alpaca.markets"  # request paths already carry /v2
     use_paper_trading: bool = True
 
     class Config:

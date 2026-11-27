@@ -7,6 +7,11 @@ Manages Alpaca API interactions:
 - Order execution and management
 - Position tracking
 - Risk management
+
+Modified in the Dera219 fork (2026-11): added OrderRequest.client_order_id,
+get_clock, get_calendar, get_latest_price, the `after` filter on get_orders and
+`start`/`end` on get_portfolio_history; removed an import-time print; fixed an
+unbound exception name. See FORK_CHANGES.md.
 """
 
 import logging
@@ -23,7 +28,6 @@ import math
 
 import sys
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
-print(f"project_root: {project_root}")
 sys.path.insert(0, project_root)
 sys.path.insert(0, os.path.join(project_root, 'src'))
 
@@ -55,6 +59,9 @@ class OrderRequest:
     limit_price: Optional[float] = None
     stop_price: Optional[float] = None
     extended_hours: bool = False
+    # Caller-chosen idempotency key. Alpaca rejects a second order that reuses
+    # one, so a retried job cannot place the same order twice.
+    client_order_id: Optional[str] = None
 
 
 @dataclass
@@ -143,7 +150,8 @@ class AlpacaManager:
         return float(account_info.get('portfolio_value', 0))
 
     def get_orders(self, status: str = 'all', limit: int = 500, direction: str = 'desc',
-                   account_name: Optional[str] = None) -> List[Dict[str, Any]]:
+                   account_name: Optional[str] = None,
+                   after: Optional[str] = None) -> List[Dict[str, Any]]:
         """
         Get list of orders.
 
@@ -162,11 +170,25 @@ class AlpacaManager:
             'limit': limit,
             'direction': direction
         }
+        if after:
+            # RFC 3339 timestamp: only orders submitted after it are returned
+            params['after'] = after
         return self._api_request("GET", "/v2/orders", params=params, account=account)
+
+    def get_clock(self, account_name: Optional[str] = None) -> Dict[str, Any]:
+        """Market clock: is_open, timestamp, next_open, next_close. Raises on failure."""
+        return self._api_request("GET", "/v2/clock", account=self._get_account(account_name))
+
+    def get_calendar(self, start: str, end: str,
+                     account_name: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Trading sessions between two YYYY-MM-DD dates, inclusive."""
+        return self._api_request("GET", "/v2/calendar", params={'start': start, 'end': end},
+                                 account=self._get_account(account_name))
 
     def get_portfolio_history(self, timeframe: str = '1D', period: Optional[str] = None,
                               date_start: Optional[str] = None, date_end: Optional[str] = None,
-                              extended_hours: bool = False, account_name: Optional[str] = None) -> Dict[str, Any]:
+                              extended_hours: bool = False, account_name: Optional[str] = None,
+                              start: Optional[str] = None, end: Optional[str] = None) -> Dict[str, Any]:
         """
         Get portfolio history.
 
@@ -192,6 +214,11 @@ class AlpacaManager:
             params['date_start'] = date_start
         if date_end:
             params['date_end'] = date_end
+        if start:
+            # RFC 3339 timestamps, the form the current Alpaca API documents
+            params['start'] = start
+        if end:
+            params['end'] = end
         return self._api_request("GET", "/v2/account/portfolio/history", params=params, account=account)
 
     def place_order(self, order: OrderRequest,
@@ -236,6 +263,8 @@ class AlpacaManager:
             payload['limit_price'] = str(order.limit_price)
         if order.stop_price is not None:
             payload['stop_price'] = str(order.stop_price)
+        if order.client_order_id:
+            payload['client_order_id'] = order.client_order_id
 
         # Place order
         response = self._api_request("POST", "/v2/orders", json_body=payload, account=account)
@@ -492,8 +521,8 @@ class AlpacaManager:
                 price = None
                 try:
                     price = self._get_latest_price(symbol, account=account)
-                except Exception:
-                    print(f"Failed to get latest price for {symbol}: {e}")
+                except Exception as e:
+                    self.logger.warning(f"Failed to get latest price for {symbol}: {e}")
                     price = None
                 if price is None:
                     try:
@@ -862,6 +891,10 @@ class AlpacaManager:
             pass
 
         return None
+
+    def get_latest_price(self, symbol: str, account_name: Optional[str] = None) -> Optional[float]:
+        """Latest traded price for a symbol, or None if no source has one."""
+        return self._get_latest_price(symbol, account=self._get_account(account_name))
 
     def get_available_accounts(self) -> List[str]:
         """Get list of available account names."""

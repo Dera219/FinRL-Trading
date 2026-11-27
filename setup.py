@@ -15,7 +15,7 @@ long_description = (this_directory / "README.md").read_text()
 # Read core requirements
 def read_requirements():
     requirements = []
-    with open("requirements.txt", "r") as f:
+    with open("requirements-full.txt", "r") as f:
         for line in f:
             line = line.strip()
             if line and not line.startswith("#") and not line.startswith("tensorflow") and not line.startswith("torch"):
