@@ -1,0 +1,57 @@
+"""The scheduled jobs are part of the system, so their definitions are tested too."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+import yaml
+
+WORKFLOWS = sorted((Path(__file__).resolve().parents[1] / ".github" / "workflows").glob("*.yml"))
+
+
+def load(path: Path) -> dict:
+    document = yaml.safe_load(path.read_text(encoding="utf-8"))
+    # YAML 1.1 reads the bare key ``on`` as the boolean True.
+    document["on"] = document.pop(True)
+    return document
+
+
+def test_all_three_workflows_exist():
+    assert [p.name for p in WORKFLOWS] == ["ci.yml", "paper-record.yml", "paper-trade.yml"]
+
+
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
+def test_workflow_is_valid_yaml_with_bounded_jobs(path):
+    document = load(path)
+    assert document["jobs"]
+    for job in document["jobs"].values():
+        assert job["runs-on"] == "ubuntu-24.04"
+        assert job["timeout-minutes"] <= 20
+        assert all("run" in step or "uses" in step for step in job["steps"])
+
+
+@pytest.mark.parametrize("name", ["paper-trade.yml", "paper-record.yml"])
+def test_paper_jobs_share_one_queue_and_read_keys_only_from_secrets(name):
+    path = next(p for p in WORKFLOWS if p.name == name)
+    document = load(path)
+    assert document["concurrency"] == {"group": "paper-account", "cancel-in-progress": False}
+    assert document["permissions"]["contents"] == "write"
+    job = next(iter(document["jobs"].values()))
+    assert job["env"]["APCA_API_KEY_ID"] == "${{ secrets.APCA_API_KEY_ID }}"
+    assert job["env"]["APCA_API_SECRET_KEY"] == "${{ secrets.APCA_API_SECRET_KEY }}"
+    assert "schedule" in document["on"] and "workflow_dispatch" in document["on"]
+
+
+def test_trading_is_scheduled_inside_regular_hours_on_weekdays():
+    document = load(next(p for p in WORKFLOWS if p.name == "paper-trade.yml"))
+    for entry in document["on"]["schedule"]:
+        minute, hour, _, _, weekdays = entry["cron"].split()
+        assert weekdays == "1-5"
+        # 14:35 to 20:55 UTC is inside the regular session in both standard and daylight time.
+        assert (14, 35) <= (int(hour), int(minute)) <= (17, 55)
+
+
+def test_a_manual_run_defaults_to_a_dry_run():
+    document = load(next(p for p in WORKFLOWS if p.name == "paper-trade.yml"))
+    assert document["on"]["workflow_dispatch"]["inputs"]["dry_run"]["default"] is True

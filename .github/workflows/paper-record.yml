@@ -38,7 +38,8 @@ jobs:
         run: python -m src.strategies.defensive_carry.live record
 
       - name: Commit the records
-        run: .github/scripts/commit-live.sh "paper: records $(TZ=America/New_York date +%F)"
+        run: |
+          .github/scripts/commit-live.sh "paper: records $(TZ=America/New_York date +%F)"
 
       - name: Post the status to the log issue (first run of the evening only)
         if: github.event.schedule == '30 21 * * 1-5' || github.event_name == 'workflow_dispatch'

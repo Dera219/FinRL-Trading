@@ -53,4 +53,5 @@ jobs:
 
       - name: Commit the run journal
         if: always()
-        run: .github/scripts/commit-live.sh "paper: trade run $(TZ=America/New_York date +%F)"
+        run: |
+          .github/scripts/commit-live.sh "paper: trade run $(TZ=America/New_York date +%F)"

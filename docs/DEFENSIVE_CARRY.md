@@ -201,7 +201,7 @@ the account.
   input.
 - The parameters live in one file. Their SHA-256 fingerprint is written into
   every run journal, so a silent parameter change would be visible.
-- `pytest` runs 156 tests: invariants on random markets, a no-lookahead test
+- `pytest` runs 164 tests: invariants on random markets, a no-lookahead test
   for the strategy and for the backtest, hand-computed metrics, a fake broker
   for order handling, and end-to-end runs of both scheduled jobs.
 
