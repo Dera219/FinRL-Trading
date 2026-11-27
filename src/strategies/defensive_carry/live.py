@@ -45,6 +45,7 @@ from .execution import (
     plan_orders,
     read_account,
     session_order_ids,
+    with_retries,
 )
 from .journal import (
     NEW_YORK,
@@ -186,9 +187,10 @@ def run_trade(config: DefensiveCarryConfig, output_dir: Path, dry_run: bool = Fa
             write_journal = not (output_dir / "runs" / f"{today.isoformat()}.json").exists()
         else:
             _trade_session(config, manager, data_client, context, journal, dry_run)
-    except (DataError, ExecutionError, ValueError, KeyError, RuntimeError) as exc:
-        journal.update(status="error", message=f"{type(exc).__name__}: {exc}")
-        logger.error("trading run failed: %s", journal["message"])
+    except Exception as exc:  # noqa: BLE001 - the run boundary: every failure must reach the journal
+        status = "traded_with_errors" if journal.get("orders") else "error"
+        journal.update(status=status, message=f"{type(exc).__name__}: {exc}")
+        logger.exception("trading run failed: %s", journal["message"])
 
     journal.setdefault("session", datetime.now(NEW_YORK).date().isoformat())
     if write_journal and not dry_run and journal["status"] not in ("market_closed", "before_start"):
@@ -227,12 +229,14 @@ def _trade_session(
     assert_fresh_and_complete(closes, config.sleeve_symbols, previous, config.min_history)
     ex_dates = data_client.fetch_ex_dividend_dates(symbols, today - timedelta(days=5), today + timedelta(days=20))
 
-    account = read_account(manager)
+    account = with_retries(lambda: read_account(manager))
     assert_account_is_manageable(account, config)
     history = parse_portfolio_history(
         manager.get_portfolio_history(timeframe="1D", start=history_window_start(config.start))
     )
-    equity = history[history.index < pd.Timestamp(today)]
+    before_start = history[history.index < pd.Timestamp(config.start)]
+    baseline = before_start.index[-1] if len(before_start) else pd.Timestamp(config.start)
+    equity = history[(history.index >= baseline) & (history.index < pd.Timestamp(today))]
     equity = pd.concat([equity, pd.Series({pd.Timestamp(today): account.equity})])
 
     strategy = DefensiveCarryStrategy(config)
@@ -259,9 +263,14 @@ def _trade_session(
         journal.update(status="no_trade_needed", message="every position is inside its band")
         return
 
-    orders = execute_plan(manager, plan, today, config, order_factory=OrderRequest)
-    journal["orders"] = orders
-    journal["account_after"] = _account_dict(read_account(manager))
+    orders: List[Dict[str, Any]] = []
+    journal["orders"] = orders  # filled in place, so a failure part-way still leaves a record
+    journal.update(status="traded_with_errors", message="the run stopped before all orders were confirmed")
+    execute_plan(manager, plan, today, config, order_factory=OrderRequest, results=orders)
+    try:
+        journal["account_after"] = _account_dict(with_retries(lambda: read_account(manager)))
+    except RuntimeError as exc:
+        logger.warning("could not read the account after trading: %s", exc)
     unfilled = [o for o in orders if o["status"] != "filled"]
     if unfilled:
         names = ", ".join(f"{o['symbol']} {o['side']} ({o['status']})" for o in unfilled)
@@ -361,7 +370,7 @@ def _reserve_closes(
         return None
     try:
         frame = data_client.fetch_raw_closes(
-            [config.reserve_symbol], curve.iloc[0]["date"], curve.iloc[-1]["date"]
+            [config.reserve_symbol], curve.iloc[0]["date"], curve.iloc[-1]["date"], feed="iex"
         )
         return frame[config.reserve_symbol].dropna()
     except DataError as exc:

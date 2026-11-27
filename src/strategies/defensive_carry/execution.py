@@ -22,7 +22,7 @@ import math
 import time
 from dataclasses import asdict, dataclass
 from datetime import date
-from typing import Any, Callable, Dict, List, Mapping, Sequence
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
 from .config import DefensiveCarryConfig
 
@@ -92,8 +92,32 @@ def assert_account_is_manageable(account: AccountSnapshot, config: DefensiveCarr
 
 
 def _floor(value: float, decimals: int = QTY_DECIMALS) -> float:
+    """Round down to ``decimals`` places, returning a value with no float noise beyond them."""
     scale = 10**decimals
-    return math.floor(value * scale + 1e-9) / scale
+    return round(math.floor(value * scale + 1e-9) / scale, decimals)
+
+
+def with_retries(
+    call: Callable[[], Any],
+    attempts: int = 4,
+    wait: float = 3.0,
+    sleep: Optional[Callable[[float], None]] = None,
+) -> Any:
+    """Run a read-only broker call, retrying transient failures.
+
+    Only ever used for reads. An order placement is never retried here: its
+    idempotency comes from the client order id, not from repetition.
+    """
+    pause = sleep or time.sleep
+    for attempt in range(1, attempts + 1):
+        try:
+            return call()
+        except RuntimeError as exc:
+            if attempt == attempts:
+                raise
+            logger.warning("broker read failed (attempt %d of %d): %s", attempt, attempts, exc)
+            pause(wait * attempt)
+    raise AssertionError("unreachable")
 
 
 # ---------------------------------------------------------------------- #
@@ -163,7 +187,7 @@ def plan_orders(
             price = price_of(reserve)
             # Sell a little extra so the buys are still covered if prices tick up.
             needed = -surplus + 0.0005 * equity
-            qty = min(held, _floor(needed / price) + 10**-QTY_DECIMALS)
+            qty = min(held, round(_floor(needed / price) + 10**-QTY_DECIMALS, QTY_DECIMALS))
             sells.append(PlannedOrder(reserve, "sell", qty, price, "fund"))
         elif surplus >= max(config.reserve_band * equity, config.min_order_notional):
             price = price_of(reserve)
@@ -303,17 +327,28 @@ def execute_plan(
     order_factory: Callable[..., Any],
     fill_timeout: float = 180.0,
     poll_seconds: float = 2.0,
-    sleep: Callable[[float], None] = time.sleep,
+    sleep: Optional[Callable[[float], None]] = None,
     clock: Callable[[], float] = time.monotonic,
+    results: Optional[List[Dict[str, Any]]] = None,
 ) -> List[Dict[str, Any]]:
-    """Place the plan: all sells, wait for them, then buys sized to the cash that arrived."""
+    """Place the plan: all sells, wait for them, then buys sized to the cash that arrived.
+
+    Results are appended to ``results`` (the caller's list, if given) as each
+    phase completes, so a failure part-way through still leaves a record of
+    every order that reached the broker. A buy that had to be dropped because
+    the cash did not arrive is recorded with status ``dropped``.
+    """
     sells = [order for order in plan if order.side == "sell"]
     buys = [order for order in plan if order.side == "buy"]
-    results: List[Dict[str, Any]] = []
+    if results is None:
+        results = []
+    sleep = sleep or time.sleep
     if sells:
         results += _place_and_wait(manager, sells, session, order_factory, fill_timeout, poll_seconds, sleep, clock)
     if buys:
-        account = read_account(manager)
-        buys = scale_buys_to_cash(buys, account.cash, account.equity, config)
-        results += _place_and_wait(manager, buys, session, order_factory, fill_timeout, poll_seconds, sleep, clock)
+        account = with_retries(lambda: read_account(manager), sleep=sleep)
+        sized = scale_buys_to_cash(buys, account.cash, account.equity, config)
+        kept = {order.symbol for order in sized}
+        results += _place_and_wait(manager, sized, session, order_factory, fill_timeout, poll_seconds, sleep, clock)
+        results += [_order_to_dict(order, "", "dropped") for order in buys if order.symbol not in kept]
     return results

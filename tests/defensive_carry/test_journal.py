@@ -175,3 +175,10 @@ def test_json_writer_is_sorted_and_serialises_dates(tmp_path):
     write_json(tmp_path / "x.json", {"b": date(2026, 1, 2), "a": 1})
     assert (tmp_path / "x.json").read_text() == '{\n  "a": 1,\n  "b": "2026-01-02"\n}\n'
     assert json.loads((tmp_path / "x.json").read_text())["b"] == "2026-01-02"
+
+
+def test_baseline_falls_back_to_the_last_broker_point_before_the_start():
+    hist = history({SESSIONS[0]: 99_848.56, SESSIONS[2]: 99_900.0})                # no point for the half day
+    curve = build_equity_curve(hist, SESSIONS[:3], date(2026, 11, 30))
+    assert list(curve["date"]) == [SESSIONS[1], SESSIONS[2]]
+    assert curve["equity"].tolist() == [99_848.56, 99_900.0]

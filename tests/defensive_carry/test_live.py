@@ -363,3 +363,69 @@ def test_cli_exit_codes(world, monkeypatch):
     assert live.main(["trade", "--output-dir", str(output)]) == 0                 # a stood-down retry is not a failure
     broker.now, broker.is_open = broker.now.replace(hour=16, minute=30), False
     assert live.main(["record", "--output-dir", str(output)]) == 0
+
+
+# ------------------------------------------------------------------ #
+# Robustness found by review
+# ------------------------------------------------------------------ #
+def test_a_broker_outage_after_the_sells_is_journalled_with_the_orders_that_went_out(world, monkeypatch):
+    broker, data, output, config = world
+    monkeypatch.setattr("src.strategies.defensive_carry.execution.time.sleep", lambda seconds: None)
+    live.run_trade(config, output)                                                 # day one: sleeve and reserve bought
+    broker.now = broker.now.replace(month=12, day=1)
+    monday = data.closes.iloc[[-1]].copy()
+    monday.index = [pd.Timestamp("2026-11-30")]
+    data.closes = pd.concat([data.closes, monday])
+    broker.history["2026-11-30"] = broker.equity
+    held = next(s for s in SLEEVE if broker.positions.get(s, 0) > 0)
+    data.ex_dates = {held: [date(2026, 12, 2)]}                                    # forces a sell today
+    reads, real = [], broker.get_account_info
+
+    def fails_after_the_first_read():
+        reads.append(1)
+        if len(reads) > 1:
+            raise RuntimeError("Alpaca API error 503")
+        return real()
+
+    broker.get_account_info = fails_after_the_first_read
+    journal = live.run_trade(config, output)
+    assert journal["status"] == "traded_with_errors"
+    saved = read_run(output, "2026-12-01")["orders"]
+    assert saved == journal["orders"] and held in [o["symbol"] for o in saved]     # the sells are on record
+    assert all(o["side"] == "sell" and o["status"] == "filled" for o in saved)
+
+
+def test_an_unexpected_exception_type_is_still_journalled(world, monkeypatch):
+    broker, _, output, config = world
+
+    def broken(*args, **kwargs):
+        raise AssertionError("weights sum above 1: the strategy must never use leverage")
+
+    monkeypatch.setattr(live.DefensiveCarryStrategy, "decide", broken)
+    journal = live.run_trade(config, output)
+    assert journal["status"] == "error" and "AssertionError" in journal["message"]
+    assert broker.orders == [] and read_run(output)["status"] == "error"
+
+
+def test_the_governor_ignores_equity_from_before_the_baseline(world):
+    broker, _, output, config = world
+    broker.history = {"2026-11-23": 103_000.0, "2026-11-25": 100_000.0, "2026-11-27": 100_000.0}
+    journal = live.run_trade(config, output)                                       # 3% above today, but pre-baseline
+    assert journal["decision"]["drawdown_level"] == "normal"
+    assert journal["decision"]["drawdown"] == pytest.approx(0.0, abs=1e-9)
+
+
+def test_record_asks_the_feed_that_serves_todays_bar(world, monkeypatch):
+    broker, data, output, config = world
+    seen = []
+    original = data.fetch_raw_closes
+
+    def spy(symbols, start, end, feed=None):
+        seen.append(feed)
+        return original(symbols, start, end)
+
+    data.fetch_raw_closes = spy
+    broker.history.update({"2026-11-30": 100_010.0, "2026-12-01": 100_020.0})
+    broker.now, broker.is_open = datetime.fromisoformat("2026-12-01T16:30:00").replace(tzinfo=NY), False
+    live.run_record(config, output)
+    assert seen == ["iex"]

@@ -69,6 +69,12 @@ def test_fetch_raw_closes_follows_pagination_and_requests_raw_bars():
     assert session.calls[1]["params"]["page_token"] == "tok"
 
 
+def test_feed_can_be_overridden_per_request():
+    client, session, _ = client_with([FakeResponse(payload={"bars": None})])
+    client.fetch_raw_closes(["AAA"], date(2026, 11, 23), date(2026, 11, 24), feed="iex")
+    assert session.calls[0]["params"]["feed"] == "iex"
+
+
 def test_null_bars_give_an_empty_frame_not_a_crash():
     client, _, _ = client_with([FakeResponse(payload={"bars": None, "next_page_token": None})])
     frame = client.fetch_raw_closes(["AAA"], date(2026, 11, 23), date(2026, 11, 24))

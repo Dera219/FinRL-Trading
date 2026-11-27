@@ -87,6 +87,12 @@ def build_equity_curve(
     baseline = before[-1]
     wanted = [baseline] + [s for s in calendar if s >= start]
 
+    earlier = history[history.index < pd.Timestamp(start)]
+    if pd.Timestamp(baseline) not in history.index and len(earlier):
+        # The broker publishes no point for some sessions. Before the first order the
+        # account does not change, so its last published value is the baseline.
+        history = pd.concat([history, pd.Series({pd.Timestamp(baseline): float(earlier.iloc[-1])})]).sort_index()
+
     rows = []
     for session in wanted:
         stamp = pd.Timestamp(session)

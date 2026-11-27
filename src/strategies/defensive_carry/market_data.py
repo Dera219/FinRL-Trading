@@ -119,8 +119,15 @@ class AlpacaDataClient:
     # ------------------------------------------------------------------ #
     # Bars
     # ------------------------------------------------------------------ #
-    def fetch_raw_closes(self, symbols: Sequence[str], start: date, end: date) -> pd.DataFrame:
-        """Unadjusted daily closes, one column per symbol, indexed by session date."""
+    def fetch_raw_closes(
+        self, symbols: Sequence[str], start: date, end: date, feed: Optional[str] = None
+    ) -> pd.DataFrame:
+        """Unadjusted daily closes, one column per symbol, indexed by session date.
+
+        A free account may not query the consolidated (``sip``) feed for the
+        current day: a request whose ``end`` is today is refused with HTTP 403.
+        Pass ``feed="iex"`` when today's bar is wanted.
+        """
         if not symbols:
             raise ValueError("at least one symbol is required")
         if start > end:
@@ -132,7 +139,7 @@ class AlpacaDataClient:
             "start": start.isoformat(),
             "end": end.isoformat(),
             "adjustment": "raw",
-            "feed": self._feed,
+            "feed": feed or self._feed,
             "limit": 10000,
         }
         while True:

@@ -21,7 +21,12 @@ for attempt in 1 2 3 4 5; do
     exit 0
   fi
   sleep $((attempt * 5))
-  git pull --quiet --rebase origin "${GITHUB_REF_NAME:-master}"
+  if ! git pull --quiet --rebase origin "${GITHUB_REF_NAME:-master}"; then
+    # Another job already committed the same file. Its version stands.
+    git rebase --abort || true
+    echo "Rebase conflict: keeping the version already on the branch." >&2
+    exit 1
+  fi
 done
 echo "Could not push after 5 attempts." >&2
 exit 1

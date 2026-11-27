@@ -28,6 +28,10 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The branch tip, not the commit the run was queued on: a delayed attempt
+          # must see the journal an earlier attempt committed.
+          ref: ${{ github.ref_name }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"

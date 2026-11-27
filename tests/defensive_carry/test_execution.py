@@ -280,3 +280,80 @@ def test_session_order_ids_only_reports_this_strategys_orders_for_the_session():
     ]
     assert session_order_ids(manager, SESSION, "2026-11-30T05:00:00Z") == ["dc-20261130-XLP-buy"]
     assert manager.last_orders_query["after"] == "2026-11-30T05:00:00Z"
+
+
+# ------------------------------------------------------------------ #
+# Robustness found by review
+# ------------------------------------------------------------------ #
+def test_every_planned_quantity_has_at_most_six_decimals(config):
+    import numpy as np
+
+    rng = np.random.default_rng(11)
+    for _ in range(2_000):
+        held_reserve = float(rng.uniform(100, 1_000))
+        cash = float(rng.uniform(0, 500))
+        prices = dict(PRICES, RSV=float(rng.uniform(90, 130)), AAA=float(rng.uniform(20, 200)))
+        equity = cash + held_reserve * prices["RSV"]
+        targets = {"AAA": float(rng.uniform(0.01, 0.1)), "BBB": 0.0, "CCC": 0.0, "DDD": 0.0, "RSV": 0.85}
+        for order in plan_orders(targets, AccountSnapshot(equity, cash, {"RSV": held_reserve}), prices, config):
+            if order.reason != "step_aside":
+                assert len(repr(order.qty).split(".")[-1]) <= 6, order
+
+
+def test_with_retries_retries_reads_then_gives_up():
+    from src.strategies.defensive_carry.execution import with_retries
+
+    calls, waits = [], []
+
+    def flaky():
+        calls.append(1)
+        if len(calls) < 3:
+            raise RuntimeError("Alpaca API error 503")
+        return "ok"
+
+    assert with_retries(flaky, sleep=waits.append) == "ok"
+    assert len(calls) == 3 and waits == [3.0, 6.0]
+
+    def dead():
+        raise RuntimeError("Request failed: timeout")
+
+    with pytest.raises(RuntimeError, match="timeout"):
+        with_retries(dead, attempts=2, sleep=waits.append)
+
+
+def test_one_failed_account_read_between_sells_and_buys_does_not_strand_the_buys(config):
+    manager = FakeManager(cash=200.0, positions={"RSV": 998.0})
+    real, failures = manager.get_account_info, [RuntimeError("Alpaca API error 502")]
+
+    def flaky_account():
+        if failures:
+            raise failures.pop()
+        return real()
+
+    manager.get_account_info = flaky_account
+    plan = [PlannedOrder("RSV", "sell", 30.5, 100.0, "fund"), PlannedOrder("AAA", "buy", 60.0, 50.0, "rebalance")]
+    results = run(manager, plan, config)
+    assert [(r["symbol"], r["status"]) for r in results] == [("RSV", "filled"), ("AAA", "filled")]
+
+
+def test_a_buy_dropped_for_lack_of_cash_is_recorded_not_hidden(config):
+    manager = FakeManager(cash=210.0, positions={})                                # 10 dollars above the buffer
+    recorded: list = []
+    results = run(manager, [PlannedOrder("AAA", "buy", 10.0, 50.0, "rebalance")], config, results=recorded)
+    assert results is recorded
+    assert [(r["symbol"], r["status"], r["order_id"]) for r in recorded] == [("AAA", "dropped", "")]
+    assert manager.requests == []
+
+
+def test_orders_already_placed_survive_a_later_failure(config):
+    manager = FakeManager(cash=200.0, positions={"RSV": 998.0})
+
+    def always_down():
+        raise RuntimeError("Alpaca API error 503")
+
+    plan = [PlannedOrder("RSV", "sell", 30.5, 100.0, "fund"), PlannedOrder("AAA", "buy", 60.0, 50.0, "rebalance")]
+    recorded: list = []
+    manager.get_account_info = always_down
+    with pytest.raises(RuntimeError):
+        run(manager, plan, config, results=recorded)
+    assert [(r["symbol"], r["status"]) for r in recorded] == [("RSV", "filled")]
