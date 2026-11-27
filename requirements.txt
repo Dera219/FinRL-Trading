@@ -1,0 +1,23 @@
+# Exact, tested versions for the Defensive Carry strategy: its daily paper-trading
+# jobs, its backtest and its test suite (Python 3.11). Every pin is what the
+# scheduled GitHub Actions runs install, so a clone reproduces the same run.
+#
+# The complete FinRL-X dependency set (ML models, dashboard, bt, torch) is in
+# requirements-full.txt and is not needed for anything under
+# src/strategies/defensive_carry/.
+
+# Runtime
+numpy==2.4.6
+pandas==3.1.1
+requests==2.34.2
+PyYAML==6.0.4
+python-dotenv==1.2.4        # imported by src/trading/alpaca_manager.py
+pydantic==2.14.4            # imported by src/config/settings.py
+pydantic-settings==2.16.3
+matplotlib==3.11.2          # equity curve chart
+tzdata==2026.6              # time zone database for zoneinfo on any platform
+
+# Tests and lint
+pytest==9.2.0
+pytest-cov==7.1.0
+ruff==0.17.6

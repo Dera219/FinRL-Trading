@@ -1,0 +1,365 @@
+"""End-to-end tests of the scheduled jobs against a fake broker and fake data feed."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import Optional
+from zoneinfo import ZoneInfo
+
+import pandas as pd
+import pytest
+
+from src.strategies.defensive_carry import live
+from src.strategies.defensive_carry.execution import ExecutionError
+from src.strategies.defensive_carry.market_data import DataError
+
+from .conftest import SLEEVE, make_prices, replace
+
+NY = ZoneInfo("America/New_York")
+CALENDAR = [
+    ("2026-11-23", "16:00"), ("2026-11-24", "16:00"), ("2026-11-25", "16:00"), ("2026-11-27", "13:00"),
+    ("2026-11-30", "16:00"), ("2026-12-01", "16:00"), ("2026-12-02", "16:00"),
+]
+SECRET = "s3cr3t-value-that-must-never-be-written"
+
+
+@dataclass
+class FakeOrder:
+    order_id: str
+    status: str
+    filled_quantity: float = 0.0
+    average_fill_price: Optional[float] = None
+
+
+class FakeBroker:
+    """Enough of AlpacaManager for the live runner: a cash account with instant fills."""
+
+    def __init__(self, now: str, is_open: bool, prices: dict, cash: float = 100_000.0):
+        self.now = datetime.fromisoformat(now).replace(tzinfo=NY)
+        self.is_open = is_open
+        self.prices = dict(prices)
+        self.cash = cash
+        self.positions: dict = {}
+        self.orders: list = []
+        self.history = {"2026-11-25": 100_000.0, "2026-11-27": 100_000.0}
+
+    # clock and calendar
+    def get_clock(self):
+        return {"timestamp": self.now.isoformat(), "is_open": self.is_open}
+
+    def get_calendar(self, start, end):
+        return [{"date": d, "close": c} for d, c in CALENDAR if start <= d <= end]
+
+    # account
+    @property
+    def equity(self):
+        return self.cash + sum(q * self.prices[s] for s, q in self.positions.items())
+
+    def get_account_info(self):
+        return {"status": "ACTIVE", "equity": str(self.equity), "cash": str(self.cash), "account_number": "PA-PRIVATE"}
+
+    def get_positions(self):
+        return [
+            {"symbol": s, "qty": str(q), "market_value": str(q * self.prices[s])}
+            for s, q in self.positions.items() if q > 0
+        ]
+
+    def get_portfolio_history(self, **kwargs):
+        stamps = [int(datetime.fromisoformat(d).replace(hour=20, tzinfo=NY).timestamp()) for d in self.history]
+        return {"timestamp": stamps, "equity": list(self.history.values())}
+
+    def get_latest_price(self, symbol):
+        return self.prices.get(symbol)
+
+    # orders
+    def get_orders(self, status="all", limit=500, direction="desc", after=None):
+        return list(self.orders)
+
+    def place_order(self, request):
+        if any(o["client_order_id"] == request.client_order_id for o in self.orders):
+            raise RuntimeError("Alpaca API error 422: client_order_id must be unique")
+        price = self.prices[request.symbol]
+        sign = 1 if request.side == "buy" else -1
+        if sign == 1 and request.quantity * price > self.cash + 1e-6:
+            raise RuntimeError("Alpaca API error 403: insufficient buying power")
+        self.cash -= sign * request.quantity * price
+        self.positions[request.symbol] = self.positions.get(request.symbol, 0.0) + sign * request.quantity
+        order_id = f"id-{len(self.orders)}"
+        self.orders.append({
+            "id": order_id, "client_order_id": request.client_order_id, "symbol": request.symbol,
+            "side": request.side, "qty": str(request.quantity), "filled_qty": str(request.quantity),
+            "filled_avg_price": str(price), "status": "filled",
+            "submitted_at": self.now.isoformat(), "filled_at": self.now.isoformat(),
+        })
+        return FakeOrder(order_id, "filled", request.quantity, price)
+
+    def get_order_status(self, order_id):
+        order = next(o for o in self.orders if o["id"] == order_id)
+        return FakeOrder(order_id, order["status"], float(order["filled_qty"]), float(order["filled_avg_price"]))
+
+    def cancel_order(self, order_id):
+        return True
+
+
+class FakeData:
+    def __init__(self, closes, ex_dates=None, fail: Optional[Exception] = None):
+        self.closes, self.ex_dates, self.fail = closes, ex_dates or {}, fail
+
+    def fetch_raw_closes(self, symbols, start, end):
+        if self.fail:
+            raise self.fail
+        frame = self.closes[list(symbols)]
+        return frame.loc[(frame.index.date >= start) & (frame.index.date <= end)]
+
+    def fetch_splits(self, symbols, start, end):
+        return []
+
+    def fetch_ex_dividend_dates(self, symbols, start, end):
+        return {s: list(self.ex_dates.get(s, [])) for s in symbols}
+
+
+@pytest.fixture
+def world(config, monkeypatch, tmp_path):
+    """A broker at 10:05 on the first session, a fresh data feed, and an output directory."""
+    closes = make_prices(end="2026-11-27", sessions=200)
+    closes = closes.drop(index=closes.index[closes.index == "2026-11-26"])          # Thanksgiving
+    prices = {symbol: float(closes[symbol].iloc[-1]) * 1.001 for symbol in closes.columns}
+    broker = FakeBroker("2026-11-30T10:05:00", True, prices)
+    data = FakeData(closes)
+    monkeypatch.setattr(live, "build_clients", lambda cfg: (broker, data))
+    return broker, data, tmp_path / "live", config
+
+
+def read_run(output, session="2026-11-30"):
+    return json.loads((output / "runs" / f"{session}.json").read_text())
+
+
+def test_first_session_trades_and_journals_everything(world):
+    broker, _, output, config = world
+    journal = live.run_trade(config, output)
+    assert journal["status"] == "traded", journal["message"]
+    assert all(o["client_order_id"].startswith("dc-20261130-") for o in broker.orders)
+    assert broker.positions["RSV"] > 0 and broker.cash >= config.cash_buffer * broker.equity - 1.0
+    assert broker.equity == pytest.approx(100_000.0)                               # nothing lost, nothing borrowed
+    sleeve_value = sum(broker.positions.get(s, 0.0) * broker.prices[s] for s in SLEEVE)
+    assert 0 < sleeve_value <= config.max_sleeve * broker.equity * 1.01
+    saved = read_run(output)
+    assert saved["status"] == "traded" and saved["config_fingerprint"] == config.fingerprint()
+    assert saved["decision"]["as_of"] == "2026-11-27"
+    assert saved["account_before"]["positions"] == {} and saved["account_after"]["positions"]
+    assert len(saved["orders"]) == len(saved["plan"]) == len(broker.orders)
+
+
+def test_a_second_run_the_same_session_places_nothing(world):
+    broker, _, output, config = world
+    live.run_trade(config, output)
+    placed, first = len(broker.orders), read_run(output)
+    again = live.run_trade(config, output)
+    assert again["status"] == "already_ran"
+    assert len(broker.orders) == placed
+    assert read_run(output) == first                                               # the journal is not overwritten
+
+
+def test_orders_at_the_broker_block_a_rerun_even_if_the_journal_was_lost(world):
+    broker, _, output, config = world
+    live.run_trade(config, output)
+    placed = len(broker.orders)
+    (output / "runs" / "2026-11-30.json").unlink()                                 # e.g. the commit never landed
+    again = live.run_trade(config, output)
+    assert again["status"] == "already_traded"
+    assert len(broker.orders) == placed
+    assert read_run(output)["status"] == "already_traded"
+
+
+def test_a_quiet_session_is_decided_once_not_three_times(world):
+    broker, data, output, config = world
+    live.run_trade(config, output)
+    broker.now = broker.now.replace(month=12, day=1)
+    monday = data.closes.iloc[[-1]].copy()
+    monday.index = [pd.Timestamp("2026-11-30")]
+    data.closes = pd.concat([data.closes, monday])
+    broker.history["2026-11-30"] = broker.equity
+    assert live.run_trade(config, output)["status"] == "no_trade_needed"
+    placed = len(broker.orders)
+    held = next(s for s in SLEEVE if broker.positions.get(s, 0) > 0)
+    broker.prices[held] *= 1.04                                                    # drifts out of its band at noon
+    assert live.run_trade(config, output)["status"] == "already_ran"
+    assert len(broker.orders) == placed
+
+
+def test_next_session_inside_the_band_needs_no_trade(world):
+    broker, data, output, config = world
+    live.run_trade(config, output)
+    placed = len(broker.orders)
+    # Move to 10:05 the next session; Monday closed exactly where Friday did.
+    broker.now = broker.now.replace(month=12, day=1)
+    monday = data.closes.iloc[[-1]].copy()
+    monday.index = [pd.Timestamp("2026-11-30")]
+    data.closes = pd.concat([data.closes, monday])
+    broker.history["2026-11-30"] = broker.equity
+    journal = live.run_trade(config, output)
+    assert journal["status"] == "no_trade_needed", journal["message"]
+    assert len(broker.orders) == placed
+    assert read_run(output, "2026-12-01")["plan"] == []
+
+
+def test_dry_run_plans_but_places_and_writes_nothing(world):
+    broker, _, output, config = world
+    journal = live.run_trade(config, output, dry_run=True)
+    assert journal["status"] == "dry_run" and len(journal["plan"]) > 0
+    assert broker.orders == [] and not output.exists()
+
+
+def test_halt_file_holds_positions(world):
+    broker, _, output, config = world
+    output.mkdir()
+    (output / "HALT").write_text("stop\n")
+    journal = live.run_trade(config, output)
+    assert journal["status"] == "halted" and broker.orders == []
+    assert read_run(output)["status"] == "halted"
+
+
+@pytest.mark.parametrize(
+    "now, is_open, start, expected",
+    [
+        ("2026-11-30T08:00:00", False, "2026-11-30", "market_closed"),
+        ("2026-11-28T10:05:00", False, "2026-11-23", "market_closed"),             # a Saturday
+        ("2026-11-27T10:05:00", True, "2026-11-30", "before_start"),
+    ],
+)
+def test_no_orders_outside_an_open_session_on_or_after_the_start(world, now, is_open, start, expected):
+    broker, _, output, config = world
+    broker.now, broker.is_open = datetime.fromisoformat(now).replace(tzinfo=NY), is_open
+    journal = live.run_trade(replace(config, start_date=start), output)
+    assert journal["status"] == expected and broker.orders == []
+    assert not (output / "runs").exists()                                          # nothing to journal
+
+
+def test_stale_prices_stop_the_run_before_any_order(world):
+    broker, data, output, config = world
+    data.closes = data.closes.iloc[:-1]                                            # feed is a session behind
+    journal = live.run_trade(config, output)
+    assert journal["status"] == "error" and "expected the last completed session" in journal["message"]
+    assert broker.orders == [] and read_run(output)["status"] == "error"
+
+
+def test_data_outage_and_wild_live_price_stop_the_run(world):
+    broker, data, output, config = world
+    data.fail = DataError("/v2/stocks/bars failed after 5 attempts: HTTP 503")
+    assert live.run_trade(config, output)["status"] == "error" and broker.orders == []
+    data.fail = None
+    broker.prices["RSV"] *= 1.2
+    journal = live.run_trade(config, output)
+    assert journal["status"] == "error" and "from its last close" in journal["message"]
+    assert broker.orders == []
+
+
+def test_a_retry_after_a_failed_run_trades_normally(world):
+    broker, data, output, config = world
+    data.fail = DataError("temporary")
+    assert live.run_trade(config, output)["status"] == "error"
+    data.fail = None
+    assert live.run_trade(config, output)["status"] == "traded"
+    assert read_run(output)["status"] == "traded"
+
+
+def test_foreign_position_stops_the_run(world):
+    broker, _, output, config = world
+    broker.positions["TSLA"] = 1.0
+    broker.prices["TSLA"] = 400.0
+    journal = live.run_trade(config, output)
+    assert journal["status"] == "error" and "does not manage" in journal["message"] and broker.orders == []
+
+
+def test_ex_dividend_date_keeps_the_name_out(world):
+    broker, data, output, config = world
+    base = live.run_trade(config, output, dry_run=True)
+    held = next(o["symbol"] for o in base["plan"] if o["symbol"] in SLEEVE)
+    data.ex_dates = {held: [date(2026, 12, 1)]}                                    # ex tomorrow
+    journal = live.run_trade(config, output)
+    assert journal["status"] == "traded"
+    assert held in journal["decision"]["blocked"] and broker.positions.get(held, 0.0) == 0.0
+
+
+def test_nothing_written_contains_credentials_or_the_account_number(world, monkeypatch):
+    broker, _, output, config = world
+    monkeypatch.setenv("APCA_API_KEY_ID", "AKIDEXAMPLE0000")
+    monkeypatch.setenv("APCA_API_SECRET_KEY", SECRET)
+    live.run_trade(config, output)
+    broker.now, broker.is_open = broker.now.replace(hour=16, minute=30), False
+    live.run_record(config, output)
+    blob = "".join(p.read_text(errors="ignore") for p in output.rglob("*") if p.is_file() and p.suffix != ".png")
+    assert SECRET not in blob and "AKIDEXAMPLE0000" not in blob and "PA-PRIVATE" not in blob
+
+
+def test_record_rebuilds_all_public_files_from_the_broker(world, capsys):
+    broker, _, output, config = world
+    live.run_trade(config, output)
+    broker.now, broker.is_open = broker.now.replace(hour=16, minute=30), False
+    metrics = live.run_record(config, output)
+    assert metrics["as_of"] == "2026-11-30" and metrics["sessions"] == 1 and metrics["problems"] == []
+    curve = (output / "equity_curve.csv").read_text().splitlines()
+    assert curve[1].startswith("2026-11-27,100000.00") and curve[2].startswith("2026-11-30,")
+    assert curve[2].endswith(",provisional")                                       # broker point not published yet
+    trades = (output / "trades.csv").read_text().splitlines()
+    assert len(trades) == 1 + len(broker.orders)
+    status = (output / "STATUS.md").read_text()
+    assert "Session 1 of 30" in status and "**traded**" in status and "RSV" in status
+    assert status in capsys.readouterr().out
+    assert (output / "equity_curve.png").exists() and (output / "metrics.json").exists()
+    # Once the broker publishes the day, the provisional row is replaced, not duplicated.
+    broker.history["2026-11-30"] = 100_012.34
+    live.run_record(config, output)
+    curve = (output / "equity_curve.csv").read_text().splitlines()
+    assert len(curve) == 3 and curve[2].startswith("2026-11-30,100012.34") and curve[2].endswith(",broker")
+
+
+def test_record_reports_problems(world):
+    broker, _, output, config = world
+    broker.orders.append({"id": "m1", "client_order_id": "manual", "symbol": "RSV", "side": "buy", "qty": "1",
+                          "filled_qty": "1", "filled_avg_price": "100", "status": "filled",
+                          "submitted_at": broker.now.isoformat(), "filled_at": broker.now.isoformat()})
+    broker.now, broker.is_open = broker.now.replace(hour=16, minute=30), False
+    problems = live.run_record(config, output)["problems"]
+    assert any("not placed by this strategy" in p for p in problems)
+    assert any("no trading run was journalled for 2026-11-30" in p for p in problems)
+
+
+def test_record_before_the_first_session_shows_only_the_baseline(world):
+    broker, _, output, config = world
+    broker.now, broker.is_open = datetime.fromisoformat("2026-11-27T14:30:00").replace(tzinfo=NY), False
+    metrics = live.run_record(config, output)
+    assert metrics["sessions"] == 0 and metrics["sharpe"] is None and metrics["problems"] == []
+
+
+def test_credentials_and_endpoint_guards(monkeypatch):
+    assert live.credentials_from_env({"APCA_API_KEY_ID": "k", "APCA_API_SECRET_KEY": "s"}) == ("k", "s")
+    assert live.credentials_from_env({"APCA_API_KEY": "k", "APCA_API_SECRET": "s"}) == ("k", "s")
+    with pytest.raises(ExecutionError, match="not set"):
+        live.credentials_from_env({"APCA_API_KEY_ID": "k"})
+
+
+def test_build_clients_refuses_a_live_endpoint(monkeypatch, default_config):
+    monkeypatch.setenv("APCA_API_KEY_ID", "k")
+    monkeypatch.setenv("APCA_API_SECRET_KEY", "s")
+    monkeypatch.setenv("APCA_BASE_URL", "https://api.alpaca.markets")
+    with pytest.raises(ExecutionError, match="not the Alpaca paper endpoint"):
+        live.build_clients(default_config)
+    monkeypatch.setenv("APCA_BASE_URL", "https://paper-api.alpaca.markets/v2")
+    manager, _ = live.build_clients(default_config)
+    assert manager.current_account.base_url == "https://paper-api.alpaca.markets"
+    assert manager.current_account.is_paper
+
+
+def test_cli_exit_codes(world, monkeypatch):
+    broker, data, output, config = world
+    monkeypatch.setattr(live, "load_config", lambda path: config)
+    data.fail = DataError("down")
+    assert live.main(["trade", "--output-dir", str(output)]) == 1                 # a failed run exits non-zero
+    data.fail = None
+    assert live.main(["trade", "--output-dir", str(output)]) == 0
+    assert live.main(["trade", "--output-dir", str(output)]) == 0                 # a stood-down retry is not a failure
+    broker.now, broker.is_open = broker.now.replace(hour=16, minute=30), False
+    assert live.main(["record", "--output-dir", str(output)]) == 0

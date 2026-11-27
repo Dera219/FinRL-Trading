@@ -1,0 +1,35 @@
+# Tool configuration only. Packaging is still driven by setup.py.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+filterwarnings = ["error::RuntimeWarning"]
+
+[tool.coverage.run]
+source = ["src/strategies/defensive_carry"]
+omit = ["src/strategies/defensive_carry/research.py"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 90
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+# The lint gate covers the code added for the Defensive Carry strategy.
+# The upstream FinRL-X modules are left as their authors formatted them.
+include = [
+    "src/strategies/defensive_carry/**/*.py",
+    "src/utils/logging_utils.py",
+    "tests/**/*.py",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "PIE", "RET"]
+# UP006/007/035/045: keep typing.Optional and typing.List, the framework's style.
+# B905: zip() pairs here are equal-length by construction.
+ignore = ["UP006", "UP007", "UP035", "UP045", "B905"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["E501"]

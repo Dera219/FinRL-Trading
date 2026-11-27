@@ -160,3 +160,4 @@ ehthumbs.db
 Thumbs.db
 
 TODO
+.ruff_cache/

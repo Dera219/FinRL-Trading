@@ -1,0 +1,45 @@
+# Defensive Carry strategy configuration (v1.0.0).
+# Every number here was fixed before the first paper order and is not
+# changed during the run; the SHA-256 of the parsed values is stamped into
+# every daily run journal (see config.py: DefensiveCarryConfig.fingerprint).
+
+name: defensive_carry
+version: 1.0.0
+seed: 20261130            # the pipeline is deterministic; the seed pins any library RNG
+
+# S: selection universe. The eleven Select Sector SPDR ETFs.
+sleeve_symbols: [XLB, XLC, XLE, XLF, XLI, XLK, XLP, XLRE, XLU, XLV, XLY]
+# Whatever is not in the equity sleeve sits here. null keeps it in cash.
+reserve_symbol: BOXX
+
+# T: timing. A sector is eligible only above its simple moving average.
+use_trend_filter: true
+trend_window: 200
+
+# A: allocation inside the sleeve. Inverse volatility, capped per name.
+vol_window_short: 20
+vol_window_long: 60
+max_weight_in_sleeve: 0.30
+
+# R: risk overlay.
+target_vol: 0.01          # annualised volatility target for the whole account
+max_sleeve: 0.15          # hard cap on the equity sleeve, fraction of equity
+dd_window: 63             # sessions in the rolling peak used for drawdown
+dd_soft: 0.010            # drawdown at which the sleeve is cut
+dd_soft_multiplier: 0.5
+dd_hard: 0.015            # drawdown at which the sleeve is closed
+skip_ex_dividend: true    # paper accounts are not paid dividends: step aside on ex-dates
+
+# Execution.
+rebalance_band: 0.0025    # trade a sleeve name only if it is off target by this share of equity
+reserve_band: 0.001       # idle cash above this share of equity is swept into the reserve
+cash_buffer: 0.002        # cash kept uninvested so rounding can never draw margin
+min_order_notional: 25.0
+max_order_fraction: 1.0   # no single order may exceed this share of equity
+price_tolerance: 0.05     # live price must be within this of the last daily close
+
+# Run.
+start_date: "2026-11-30"  # first session with orders
+history_sessions: 320     # daily bars loaded for signals
+data_feed: sip            # consolidated tape; free accounts get it 15 minutes delayed
+risk_free_rate: 0.0       # for the reported Sharpe; a second figure uses the reserve's own yield
