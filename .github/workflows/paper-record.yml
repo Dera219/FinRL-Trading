@@ -1,0 +1,52 @@
+# After the close: rebuild the trade log, the daily equity curve, the metrics
+# and the status report from the broker's records, and commit them.
+name: paper-record
+
+on:
+  schedule:
+    # 16:30 New York (standard time): same-day status, equity taken from the account.
+    - cron: "30 21 * * 1-5"
+    # 21:30 New York: the broker has published its official daily equity by now.
+    - cron: "30 2 * * 2-6"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: paper-account
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
+      APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Record
+        run: python -m src.strategies.defensive_carry.live record
+
+      - name: Commit the records
+        run: .github/scripts/commit-live.sh "paper: records $(TZ=America/New_York date +%F)"
+
+      - name: Post the status to the log issue (first run of the evening only)
+        if: github.event.schedule == '30 21 * * 1-5' || github.event_name == 'workflow_dispatch'
+        run: |
+          number=$(gh issue list --state open --search "in:title \"Daily status log\"" --json number --jq '.[0].number // empty')
+          if [ -z "$number" ]; then
+            number=$(gh issue create --title "Daily status log" \
+              --body "One comment per session, posted by the paper-record workflow. The same report is in live/STATUS.md." \
+              | grep -oE '[0-9]+$')
+          fi
+          gh issue comment "$number" --body-file live/STATUS.md

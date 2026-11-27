@@ -1,0 +1,56 @@
+# The daily trading run on the Alpaca PAPER account. No person is involved:
+# the schedule starts it, the strategy decides, and the run's journal is
+# committed back to this repository by the workflow itself.
+name: paper-trade
+
+on:
+  schedule:
+    # 10:05, 11:05 and 12:05 New York time while the US is on standard time
+    # (UTC-5), which covers the whole competition window. GitHub's scheduler is
+    # best-effort, so there are three attempts. Only the first one that reaches
+    # the broker trades: the others find that session's journal or orders and stop.
+    - cron: "5 15 * * 1-5"
+    - cron: "5 16 * * 1-5"
+    - cron: "5 17 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Plan and print only; place no orders"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: paper-account
+  cancel-in-progress: false
+
+jobs:
+  trade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
+      APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
+      PYTHONHASHSEED: "20261130"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Trade
+        id: trade
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
+            python -m src.strategies.defensive_carry.live trade --dry-run
+          else
+            python -m src.strategies.defensive_carry.live trade
+          fi
+
+      - name: Commit the run journal
+        if: always()
+        run: .github/scripts/commit-live.sh "paper: trade run $(TZ=America/New_York date +%F)"
