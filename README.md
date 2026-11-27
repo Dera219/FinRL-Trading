@@ -20,7 +20,7 @@
 >
 > ```bash
 > pip install -r requirements.txt          # exact pinned versions, Python 3.11
-> pytest --cov                             # 175 tests
+> pytest --cov                             # 191 tests
 > export APCA_API_KEY_ID=... APCA_API_SECRET_KEY=...   # an Alpaca paper key
 > python -m src.strategies.defensive_carry.live trade --dry-run   # plan today's orders, place nothing
 > python -m src.strategies.defensive_carry.research --ablations   # reproduce the backtest tables

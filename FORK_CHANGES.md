@@ -34,3 +34,10 @@ what was changed. Forked at upstream commit `4409abe`.
 | `.gitignore` | Added `.ruff_cache/` | |
 
 No other upstream file was changed.
+
+## Added 2026-11-27, before the first trading day
+
+`deploy/backup_trigger/` (new): a timer and a small script that start `paper-trade` or
+`paper-record` through the GitHub API when GitHub's scheduler has not started them fifteen
+minutes after a slot. Added because the first scheduled run on this fork was dropped.
+The workflows, the strategy and its configuration were not changed.

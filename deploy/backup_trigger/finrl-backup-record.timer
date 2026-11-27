@@ -1,0 +1,11 @@
+[Unit]
+Description=Backup start of paper-record, 15 minutes after each GitHub slot
+
+[Timer]
+OnCalendar=Mon..Fri 16:45 America/New_York
+OnCalendar=Mon..Fri 21:45 America/New_York
+Unit=finrl-backup@paper-record.service
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

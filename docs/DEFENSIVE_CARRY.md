@@ -201,7 +201,7 @@ the account.
   input.
 - The parameters live in one file. Their SHA-256 fingerprint is written into
   every run journal, so a silent parameter change would be visible.
-- `pytest` runs 175 tests: invariants on random markets, a no-lookahead test
+- `pytest` runs 191 tests: invariants on random markets, a no-lookahead test
   for the strategy and for the backtest, hand-computed metrics, a fake broker
   for order handling, and end-to-end runs of both scheduled jobs.
 
@@ -212,5 +212,9 @@ the account.
 - The backtest's reserve before 2023 is a proxy.
 - BOXX holds option box spreads rather than bills. Its record is short and it
   could make a distribution, which a paper account would not be paid.
-- GitHub's scheduler is best-effort; that is why there are three attempts.
+- GitHub's scheduler is best-effort; that is why there are three attempts. It
+  dropped the first scheduled run on the day of installation (2026-11-27), so
+  a second clock on a separate machine starts the same workflow if GitHub
+  does not: see `deploy/backup_trigger/`. It holds no broker keys and makes
+  no decision.
 - The live run trades at about 10:05 on prices the backtest takes at the close.

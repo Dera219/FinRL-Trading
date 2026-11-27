@@ -1,0 +1,15 @@
+[Unit]
+Description=Start the %i workflow if GitHub's scheduler did not
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=1800
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/finrl-backup-trigger/trigger.py %i
+# Retry a few minutes later if GitHub could not be reached (exit 3).
+# A missing or unsafe token file (exit 2) is not retried.
+Restart=on-failure
+RestartSec=300
+RestartPreventExitStatus=2

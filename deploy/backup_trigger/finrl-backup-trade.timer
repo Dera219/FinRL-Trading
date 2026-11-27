@@ -1,0 +1,12 @@
+[Unit]
+Description=Backup start of paper-trade, 15 minutes after each GitHub slot
+
+[Timer]
+OnCalendar=Mon..Fri 10:20 America/New_York
+OnCalendar=Mon..Fri 11:20 America/New_York
+OnCalendar=Mon..Fri 12:20 America/New_York
+Unit=finrl-backup@paper-trade.service
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
