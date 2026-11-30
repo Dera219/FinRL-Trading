@@ -456,8 +456,9 @@ def test_a_later_attempt_that_fails_early_does_not_erase_the_days_journal(world,
     assert [a["status"] for a in read_attempts(output)] == ["traded", "error"]
 
 
-def test_every_attempt_is_logged_including_the_ones_that_stand_down(world):
+def test_every_attempt_is_logged_including_the_ones_that_stand_down(world, monkeypatch):
     _, _, output, config = world
+    monkeypatch.delenv("GITHUB_RUN_ID", raising=False)     # this test itself may be running in GitHub Actions
     live.run_trade(config, output)
     live.run_trade(config, output)
     attempts = read_attempts(output)
