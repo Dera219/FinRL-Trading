@@ -103,7 +103,12 @@ def run_backtest(
             if exiting or abs(gap) >= params.rebalance_band:
                 new_held[symbol] = target[symbol]
         if reserve:
-            new_held[reserve] = max(0.0, 1.0 - params.cash_buffer - float(new_held[sleeve].sum()))
+            # As in the live planner: the reserve is the residual, except on a
+            # session where the decision steps aside from it altogether.
+            if target[reserve] == 0.0:
+                new_held[reserve] = 0.0
+            else:
+                new_held[reserve] = max(0.0, 1.0 - params.cash_buffer - float(new_held[sleeve].sum()))
 
         traded = float((new_held - held).abs().sum())
         equity_value *= 1.0 - traded * cost_bps / 1e4

@@ -65,7 +65,7 @@ def test_starts_the_trading_workflow_for_real_when_github_did_not():
     assert outcome.startswith("started")
     (method, url, body), = github.posts
     assert url == "https://api.github.com/repos/o/r/actions/workflows/paper-trade.yml/dispatches"
-    assert body == {"ref": "master", "inputs": {"dry_run": "false"}}
+    assert body == {"ref": "master", "inputs": {"dry_run": "false", "origin": "backup-timer"}}
 
 
 def test_record_workflow_is_started_without_inputs():

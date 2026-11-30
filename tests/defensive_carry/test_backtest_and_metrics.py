@@ -128,3 +128,53 @@ def test_metrics_reject_bad_curves():
     with pytest.raises(ValueError):
         daily_returns(pd.Series([100.0, 0.0]))
     assert max_drawdown(pd.Series([], dtype=float)) == 0.0
+
+
+# ---------------------------------------------------------------------- #
+# Conventions the documentation states: each is pinned here
+# ---------------------------------------------------------------------- #
+def test_each_decision_sees_closes_and_equity_only_through_the_previous_session(config, prices, monkeypatch):
+    strategy = DefensiveCarryStrategy(config)
+    real, seen = strategy.decide, []
+
+    def spy(history, equity=None, ex_dates=None, next_session=None):
+        seen.append((history.index[-1], equity.index[-1], pd.Timestamp(next_session)))
+        return real(history, equity=equity, ex_dates=ex_dates, next_session=next_session)
+
+    monkeypatch.setattr(strategy, "decide", spy)
+    result = run_backtest(strategy, prices)
+    assert len(seen) == len(result.weights) > 100
+    position = {stamp: i for i, stamp in enumerate(prices.index)}
+    for (last_close, last_equity, next_session), session in zip(seen, result.weights.index):
+        assert position[last_close] == position[session] - 1          # D-1, never D
+        assert last_equity == last_close                               # the governor sees the same day
+        assert position[next_session] == position[session] + 1
+
+
+def test_backtest_steps_aside_from_the_reserve_as_the_live_planner_does(config, prices):
+    ex_session = prices.index[200]
+    result = run_backtest(DefensiveCarryStrategy(config), prices, ex_dates={"RSV": [ex_session.date()]})
+    before, on = prices.index[199], prices.index[200]
+    assert result.weights.loc[before, "RSV"] == 0.0                    # not held over the ex-date
+    assert result.weights.loc[on, "RSV"] > 0.8                         # bought back the next session
+    plain = run_backtest(DefensiveCarryStrategy(config), prices)
+    assert plain.weights.loc[before, "RSV"] > 0.8
+
+
+def test_an_exit_is_never_skipped_by_the_rebalance_band(config, prices, monkeypatch):
+    from types import SimpleNamespace
+
+    config = replace(config, rebalance_band=0.05)
+    strategy = DefensiveCarryStrategy(config)
+    name = SLEEVE[0]
+    script = iter([0.10, 0.04] + [0.0] * 1000)
+
+    def scripted(history, equity=None, ex_dates=None, next_session=None):
+        weight = next(script)
+        weights = dict.fromkeys(SLEEVE, 0.0) | {name: weight, "RSV": 1.0 - config.cash_buffer - weight}
+        return SimpleNamespace(weights=weights)
+
+    monkeypatch.setattr(strategy, "decide", scripted)
+    held = run_backtest(strategy, prices).weights[name]
+    assert held.iloc[0] == pytest.approx(0.10) and held.iloc[1] == pytest.approx(0.04)
+    assert held.iloc[2] == 0.0      # 0.04 is inside the 0.05 band, and it is still sold

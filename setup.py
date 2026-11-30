@@ -13,6 +13,8 @@ this_directory = Path(__file__).parent
 long_description = (this_directory / "README.md").read_text()
 
 # Read core requirements
+# Changed in the Dera219 fork (2026-11-27): reads requirements-full.txt, the
+# renamed upstream requirements.txt. See FORK_CHANGES.md.
 def read_requirements():
     requirements = []
     with open("requirements-full.txt", "r") as f:

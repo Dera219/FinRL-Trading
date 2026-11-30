@@ -17,6 +17,8 @@ what was changed. Forked at upstream commit `4409abe`.
 | `live/` | Trade log, equity curve, run journals and status, written by the workflows |
 | `src/utils/logging_utils.py` | `setup_logging`. `src/main.py` imported this module but it did not exist |
 | `requirements.txt` | Exact pinned versions for the strategy, its jobs and its tests |
+| `requirements-lock.txt` | Every transitive dependency, pinned with hashes; the workflows install from it |
+| `docs/backtest/` | The backtest tables, each variant's daily equity and a chart, written by `research.py` |
 | `pyproject.toml` | pytest, coverage and ruff settings |
 
 ## Modified upstream files
@@ -41,3 +43,18 @@ No other upstream file was changed.
 `paper-record` through the GitHub API when GitHub's scheduler has not started them fifteen
 minutes after a slot. Added because the first scheduled run on this fork was dropped.
 The workflows, the strategy and its configuration were not changed.
+
+## Changed 2026-11-29, before the first trading day
+
+After an independent review of the repository. None of these changes the strategy's parameters
+(the configuration fingerprint is unchanged) or its trading decisions.
+
+- The run journal records how each run was started and the commit actually checked out; every
+  start of the trading job is appended to `live/runs/<date>.attempts.jsonl`; a later failed
+  attempt can no longer replace a finished session's journal.
+- The status report lists a halted session and a full page of orders as problems.
+- The backtest sells the reserve for a night when it goes ex-dividend, as the live planner does.
+  The published tables were regenerated: the headline Sharpe ratio moved from 4.24 to 4.30.
+- `research.py` writes its evidence to `docs/backtest/`, shows the two settings that were changed
+  after the first backtest one at a time, is covered by tests and is inside the coverage gate.
+- Change notices were added to `setup.py` and `Dockerfile`.

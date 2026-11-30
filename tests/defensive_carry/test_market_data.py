@@ -199,3 +199,19 @@ def test_load_adjusted_closes_applies_splits_end_to_end():
     client, _, _ = client_with([FakeResponse(payload=bars), FakeResponse(payload=actions)])
     frame = load_adjusted_closes(client, ["AAA"], date(2026, 11, 25), sessions=3, cliff_checked=["AAA"])
     assert frame["AAA"].tolist() == [50.0, 50.5, 51.0]
+
+
+def test_cash_dividends_are_returned_oldest_first_for_the_requested_symbols_only():
+    payload = {
+        "corporate_actions": {
+            "cash_dividends": [
+                {"symbol": "AAA", "ex_date": "2026-06-01", "rate": "0.25"},
+                {"symbol": "AAA", "ex_date": "2026-03-02", "rate": 0.2},
+                {"symbol": "ZZZ", "ex_date": "2026-03-02", "rate": 0.9},
+            ],
+        },
+        "next_page_token": None,
+    }
+    client, _, _ = client_with([FakeResponse(payload=payload)])
+    rows = client.fetch_cash_dividends(["AAA"], date(2026, 1, 1), date(2026, 12, 31))
+    assert rows == [("AAA", date(2026, 3, 2), 0.2), ("AAA", date(2026, 6, 1), 0.25)]

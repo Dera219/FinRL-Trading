@@ -18,6 +18,10 @@ on:
         description: "Plan and print only; place no orders"
         type: boolean
         default: true
+      origin:
+        description: "Who started this run (the backup timer sends backup-timer)"
+        type: string
+        default: manual
 
 permissions:
   contents: write
@@ -34,6 +38,8 @@ jobs:
       APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
       APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
       PYTHONHASHSEED: "20261130"
+      # Written into the run journal: github-schedule, backup-timer or manual.
+      RUN_ORIGIN: ${{ github.event_name == 'schedule' && 'github-schedule' || inputs.origin }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,7 +50,7 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-      - run: pip install -r requirements.txt
+      - run: pip install --require-hashes -r requirements-lock.txt
 
       - name: Trade
         id: trade

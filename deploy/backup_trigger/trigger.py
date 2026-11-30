@@ -34,7 +34,7 @@ DEFAULT_REF = "master"
 DEFAULT_TOKEN_FILE = "~/.config/ai4finance/github_token"
 # Inputs sent with each start. A backup start of the trading job is a real run.
 WORKFLOW_INPUTS: Mapping[str, Mapping[str, str]] = {
-    "paper-trade": {"dry_run": "false"},
+    "paper-trade": {"dry_run": "false", "origin": "backup-timer"},
     "paper-record": {},
 }
 # A scheduled run that ended in one of these states did not do the slot's work.

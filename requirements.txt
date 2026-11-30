@@ -1,6 +1,10 @@
-# Exact, tested versions for the Defensive Carry strategy: its daily paper-trading
-# jobs, its backtest and its test suite (Python 3.11). Every pin is what the
-# scheduled GitHub Actions runs install, so a clone reproduces the same run.
+# Exact, tested versions of the direct dependencies of the Defensive Carry
+# strategy: its daily paper-trading jobs, its backtest and its test suite
+# (Python 3.11). requirements-lock.txt adds every transitive dependency with
+# hashes; the scheduled GitHub Actions runs install from that lock.
+#
+# This file replaces the upstream requirements.txt, which is kept unchanged as
+# requirements-full.txt (see FORK_CHANGES.md).
 #
 # The complete FinRL-X dependency set (ML models, dashboard, bt, torch) is in
 # requirements-full.txt and is not needed for anything under

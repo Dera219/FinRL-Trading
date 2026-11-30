@@ -18,6 +18,8 @@ RUN apt-get update && apt-get install -y \
 WORKDIR /app
 
 # Copy requirements first for better caching
+# Changed in the Dera219 fork (2026-11-27): uses requirements-full.txt, the
+# renamed upstream requirements.txt. See FORK_CHANGES.md.
 COPY requirements-full.txt .
 
 # Install Python dependencies

@@ -8,7 +8,8 @@ was added before the first trading day.
 A systemd timer on a separate always-on machine runs `trigger.py` fifteen
 minutes after each scheduled slot. If GitHub started a scheduled run for that
 slot, it does nothing. If not, it starts the same workflow through the GitHub
-API (`workflow_dispatch`, with `dry_run=false` for the trading job).
+API (`workflow_dispatch`, with `dry_run=false` and `origin=backup-timer` for the
+trading job, so the run journal records that the timer started it).
 
 What it is not:
 

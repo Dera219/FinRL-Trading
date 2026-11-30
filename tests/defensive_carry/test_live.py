@@ -429,3 +429,112 @@ def test_record_asks_the_feed_that_serves_todays_bar(world, monkeypatch):
     broker.now, broker.is_open = datetime.fromisoformat("2026-12-01T16:30:00").replace(tzinfo=NY), False
     live.run_record(config, output)
     assert seen == ["iex"]
+
+
+# ---------------------------------------------------------------------- #
+# The record of a finished session, and how each run says it was started
+# ---------------------------------------------------------------------- #
+def read_attempts(output, session="2026-11-30"):
+    lines = (output / "runs" / f"{session}.attempts.jsonl").read_text().splitlines()
+    return [json.loads(line) for line in lines]
+
+
+def test_a_later_attempt_that_fails_early_does_not_erase_the_days_journal(world, monkeypatch):
+    broker, _, output, config = world
+    monkeypatch.setattr(live, "_wall_clock_session", lambda: "2026-11-30")
+    monkeypatch.setattr("src.strategies.defensive_carry.execution.time.sleep", lambda seconds: None)
+    assert live.run_trade(config, output)["status"] == "traded"
+    first = read_run(output)
+
+    def clock_down():
+        raise RuntimeError("Alpaca API error 503")
+
+    monkeypatch.setattr(broker, "get_clock", clock_down)
+    failed = live.run_trade(config, output)
+    assert failed["status"] == "error" and "503" in failed["message"]
+    assert read_run(output) == first                      # the good journal stands
+    assert [a["status"] for a in read_attempts(output)] == ["traded", "error"]
+
+
+def test_every_attempt_is_logged_including_the_ones_that_stand_down(world):
+    _, _, output, config = world
+    live.run_trade(config, output)
+    live.run_trade(config, output)
+    attempts = read_attempts(output)
+    assert [a["status"] for a in attempts] == ["traded", "already_ran"]
+    assert all(a["started_by"] == {"origin": "local"} and a["code_revision"] for a in attempts)
+
+
+def test_a_dry_run_logs_no_attempt(world):
+    _, _, output, config = world
+    live.run_trade(config, output, dry_run=True)
+    assert not (output / "runs").exists()
+
+
+def test_a_partly_failed_session_is_final_for_the_day_and_the_next_session_catches_up(world, monkeypatch):
+    broker, data, output, config = world
+    reserve, place = config.reserve_symbol, broker.place_order
+
+    def refuse_reserve(request):
+        if request.symbol == reserve:
+            raise RuntimeError("Alpaca API error 403: asset is not fractionable")
+        return place(request)
+
+    monkeypatch.setattr(broker, "place_order", refuse_reserve)
+    first = live.run_trade(config, output)
+    assert first["status"] == "traded_with_errors" and reserve in first["message"]
+    monkeypatch.setattr(broker, "place_order", place)
+    assert live.run_trade(config, output)["status"] == "already_ran"       # not re-sent the same day
+    assert reserve not in broker.positions
+
+    # The next session plans from what is actually held, so the reserve is bought then.
+    broker.history["2026-11-30"] = broker.equity
+    broker.now = datetime.fromisoformat("2026-12-01T10:05:00").replace(tzinfo=NY)
+    extra = pd.DataFrame(
+        {s: [float(data.closes[s].iloc[-1])] for s in data.closes.columns}, index=pd.DatetimeIndex(["2026-11-30"])
+    )
+    data.closes = pd.concat([data.closes, extra])
+    second = live.run_trade(config, output)
+    assert second["status"] == "traded"
+    assert broker.positions.get(reserve, 0.0) > 0
+
+
+def test_run_origin_reads_the_workflow_environment():
+    assert live.run_origin({}) == {"origin": "local"}
+    env = {
+        "GITHUB_RUN_ID": "77", "GITHUB_RUN_ATTEMPT": "1", "GITHUB_EVENT_NAME": "workflow_dispatch",
+        "GITHUB_WORKFLOW": "paper-trade", "GITHUB_ACTOR": "someone", "RUN_ORIGIN": "backup-timer",
+    }
+    assert live.run_origin(env) == {
+        "origin": "backup-timer", "event": "workflow_dispatch", "workflow": "paper-trade",
+        "run_id": "77", "run_attempt": "1", "actor": "someone",
+    }
+    assert live.run_origin({"GITHUB_RUN_ID": "77"})["origin"] == "unknown"
+
+
+def test_code_revision_is_the_checked_out_commit(monkeypatch):
+    revision = live.code_revision({"GITHUB_SHA": "queued-commit"})
+    assert len(revision) == 40 and revision != "queued-commit"
+
+    def no_git(*args, **kwargs):
+        raise OSError("git not found")
+
+    monkeypatch.setattr(live.subprocess, "run", no_git)
+    assert live.code_revision({"GITHUB_SHA": "queued-commit"}) == "queued-commit"
+    assert live.code_revision({}) == "local"
+
+
+def test_record_flags_a_halted_session_and_a_full_order_page(world):
+    broker, _, output, config = world
+    output.mkdir(parents=True)
+    (output / "HALT").write_text("stop")
+    assert live.run_trade(config, output)["status"] == "halted"
+    broker.now = datetime.fromisoformat("2026-11-30T16:30:00").replace(tzinfo=NY)
+    broker.is_open = False
+    broker.history["2026-11-30"] = broker.equity
+    problems = live.run_record(config, output)["problems"]
+    assert any("halted" in p and "kill switch" in p for p in problems)
+
+    orders = [{"client_order_id": f"dc-20261130-{config.sleeve_symbols[0]}-buy"}] * live.ORDER_PAGE_LIMIT
+    flagged = live._problems(pd.DataFrame({"date": []}), [], orders, [], None, date(2026, 11, 30), config)
+    assert any("page limit" in p for p in flagged)

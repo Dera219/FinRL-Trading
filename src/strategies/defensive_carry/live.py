@@ -26,6 +26,7 @@ import argparse
 import json
 import logging
 import os
+import subprocess
 import sys
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -77,7 +78,12 @@ OK_STATUSES = frozenset(
     }
 )
 # A session with one of these in its journal is finished; later attempts stand down.
+# "traded_with_errors" is final on purpose: an order that was not filled is not
+# re-sent the same day. The next session plans from the positions actually held,
+# so the gap closes then, without a second decision on intraday prices.
 FINAL_STATUSES = frozenset({"traded", "traded_with_errors", "no_trade_needed"})
+# The broker returns at most this many orders per request.
+ORDER_PAGE_LIMIT = 500
 
 
 # ---------------------------------------------------------------------- #
@@ -136,6 +142,47 @@ def _midnight_new_york_utc(day: date) -> str:
     return local.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _wall_clock_session() -> str:
+    """Today's New York date from this machine: used only when the broker's clock was never reached."""
+    return datetime.now(NEW_YORK).date().isoformat()
+
+
+def code_revision(env: Optional[Dict[str, str]] = None) -> str:
+    """The commit actually checked out, not the commit the job was queued on."""
+    source = os.environ if env is None else env
+    try:
+        done = subprocess.run(  # fixed arguments, no shell
+            ["git", "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10, check=True,
+            cwd=Path(__file__).resolve().parent,
+        )
+        revision = done.stdout.strip()
+        if revision:
+            return revision
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return source.get("GITHUB_SHA") or "local"
+
+
+def run_origin(env: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    """How this run was started, so the record shows it without the Actions page.
+
+    ``origin`` is ``github-schedule`` for GitHub's own scheduler, ``backup-timer``
+    for the second clock in ``deploy/backup_trigger``, ``manual`` for a person
+    pressing the button, and ``local`` outside GitHub Actions.
+    """
+    source = os.environ if env is None else env
+    if not source.get("GITHUB_RUN_ID"):
+        return {"origin": "local"}
+    return {
+        "origin": source.get("RUN_ORIGIN") or "unknown",
+        "event": source.get("GITHUB_EVENT_NAME", ""),
+        "workflow": source.get("GITHUB_WORKFLOW", ""),
+        "run_id": source.get("GITHUB_RUN_ID", ""),
+        "run_attempt": source.get("GITHUB_RUN_ATTEMPT", ""),
+        "actor": source.get("GITHUB_ACTOR", ""),
+    }
+
+
 def _account_dict(account: Any) -> Dict[str, Any]:
     return {
         "equity": round(account.equity, 2),
@@ -156,7 +203,8 @@ def run_trade(config: DefensiveCarryConfig, output_dir: Path, dry_run: bool = Fa
         "version": config.version,
         "config_fingerprint": config.fingerprint(),
         "seed": config.seed,
-        "code_revision": os.environ.get("GITHUB_SHA", "local"),
+        "code_revision": code_revision(),
+        "started_by": run_origin(),
         "dry_run": dry_run,
         "status": "error",
         "message": "",
@@ -164,7 +212,7 @@ def run_trade(config: DefensiveCarryConfig, output_dir: Path, dry_run: bool = Fa
     write_journal = True
     try:
         manager, data_client = build_clients(config)
-        context = session_context(manager)
+        context = with_retries(lambda: session_context(manager))
         today: date = context["today"]
         journal["session"] = today.isoformat()
 
@@ -192,11 +240,25 @@ def run_trade(config: DefensiveCarryConfig, output_dir: Path, dry_run: bool = Fa
         journal.update(status=status, message=f"{type(exc).__name__}: {exc}")
         logger.exception("trading run failed: %s", journal["message"])
 
-    journal.setdefault("session", datetime.now(NEW_YORK).date().isoformat())
-    if write_journal and not dry_run and journal["status"] not in ("market_closed", "before_start"):
-        write_json(output_dir / "runs" / f"{journal['session']}.json", journal)
+    journal.setdefault("session", _wall_clock_session())
+    if not dry_run and journal["status"] not in ("market_closed", "before_start"):
+        session = date.fromisoformat(journal["session"])
+        # A finished session's journal is never replaced: a later attempt that
+        # fails early must not erase the record of the run that traded.
+        if write_journal and not _already_ran(output_dir, session):
+            write_json(output_dir / "runs" / f"{journal['session']}.json", journal)
+        _log_attempt(output_dir, journal)
     logger.info("trade: %s %s", journal["status"], journal["message"])
     return journal
+
+
+def _log_attempt(output_dir: Path, journal: Dict[str, Any]) -> None:
+    """Append one line per attempt: every start of the job is on the record, whatever it did."""
+    path = output_dir / "runs" / f"{journal['session']}.attempts.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    line = {key: journal.get(key) for key in ("run_at", "status", "message", "code_revision", "started_by")}
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(line, sort_keys=True) + "\n")
 
 
 def _already_ran(output_dir: Path, session: date) -> bool:
@@ -328,7 +390,7 @@ def run_record(config: DefensiveCarryConfig, output_dir: Path) -> Dict[str, Any]
     curve = build_equity_curve(history, completed, config.start, provisional)
 
     after = f"{(config.start - timedelta(days=1)).isoformat()}T00:00:00Z"
-    orders = manager.get_orders(status="all", limit=500, direction="asc", after=after)
+    orders = manager.get_orders(status="all", limit=ORDER_PAGE_LIMIT, direction="asc", after=after)
     trades = build_trade_log(orders)
 
     summary = summarise_curve(curve, config.risk_free_rate)
@@ -393,6 +455,8 @@ def _problems(
     missing = [s.isoformat() for s in in_window if s not in recorded]
     if missing:
         problems.append(f"no equity recorded for: {', '.join(missing)}")
+    if len(orders) >= ORDER_PAGE_LIMIT:
+        problems.append(f"the broker returned {len(orders)} orders, its page limit: the trade log may be incomplete")
     strangers = foreign_orders(orders)
     if strangers:
         problems.append(f"{len(strangers)} order(s) in the account were not placed by this strategy")
@@ -407,6 +471,8 @@ def _problems(
             problems.append(f"no trading run was journalled for {expected}")
         elif last_run.get("status") not in OK_STATUSES:
             problems.append(f"trading run {expected}: {last_run.get('status')}: {last_run.get('message')}")
+        elif last_run.get("status") == "halted":
+            problems.append(f"trading was halted on {expected} by the kill switch (live/HALT)")
     return problems
 
 

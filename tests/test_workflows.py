@@ -48,10 +48,29 @@ def test_trading_is_scheduled_inside_regular_hours_on_weekdays():
     for entry in document["on"]["schedule"]:
         minute, hour, _, _, weekdays = entry["cron"].split()
         assert weekdays == "1-5"
-        # 14:35 to 20:55 UTC is inside the regular session in both standard and daylight time.
+        # 14:35 to 17:55 UTC is inside the regular session in both standard and daylight
+        # time, and before the 13:00 New York close of a half day in standard time.
         assert (14, 35) <= (int(hour), int(minute)) <= (17, 55)
 
 
 def test_a_manual_run_defaults_to_a_dry_run():
     document = load(next(p for p in WORKFLOWS if p.name == "paper-trade.yml"))
     assert document["on"]["workflow_dispatch"]["inputs"]["dry_run"]["default"] is True
+
+
+def test_workflows_install_the_hashed_lock_and_the_lock_matches_the_direct_pins():
+    root = WORKFLOWS[0].parents[2]
+    for path in WORKFLOWS:
+        text = path.read_text()
+        assert "pip install --require-hashes -r requirements-lock.txt" in text, path.name
+        assert "pip install -r requirements.txt" not in text, path.name
+    lock = (root / "requirements-lock.txt").read_text().lower()
+    pins = [
+        line.split("#")[0].strip().lower()
+        for line in (root / "requirements.txt").read_text().splitlines()
+        if "==" in line and not line.lstrip().startswith("#")
+    ]
+    assert len(pins) >= 10
+    for pin in pins:
+        assert f"\n{pin} \\\n" in "\n" + lock, f"{pin} is not in the lock file"
+    assert "--hash=sha256:" in lock

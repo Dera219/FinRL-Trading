@@ -189,7 +189,9 @@ def set_global_seeds(seed: int) -> None:
     """Pin every random number generator the process could touch.
 
     The strategy itself draws no random numbers; this makes that property
-    robust to any library that does.
+    robust to any library that does. ``PYTHONHASHSEED`` only takes effect for
+    processes started afterwards (the workflows also set it before Python
+    starts); it is exported here so any child process inherits it.
     """
     os.environ["PYTHONHASHSEED"] = str(seed)
     random.seed(seed)

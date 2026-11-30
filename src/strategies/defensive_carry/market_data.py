@@ -24,7 +24,7 @@ import logging
 import time
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 import pandas as pd
 import requests
@@ -216,6 +216,17 @@ class AlpacaDataClient:
                 result[symbol].append(date.fromisoformat(item["ex_date"]))
         return {symbol: sorted(set(dates)) for symbol, dates in result.items()}
 
+
+    def fetch_cash_dividends(self, symbols: Sequence[str], start: date, end: date) -> List[Tuple[str, date, float]]:
+        """``(symbol, ex_date, cash per share)`` for each cash dividend in ``[start, end]``, oldest first."""
+        actions = self._corporate_actions(symbols, "cash_dividend", start, end)
+        wanted = set(symbols)
+        rows = [
+            (str(item["symbol"]), date.fromisoformat(item["ex_date"]), float(item["rate"]))
+            for item in actions.get("cash_dividends", [])
+            if str(item["symbol"]) in wanted
+        ]
+        return sorted(rows, key=lambda row: (row[1], row[0]))
 
 # ---------------------------------------------------------------------- #
 # Pure transformations

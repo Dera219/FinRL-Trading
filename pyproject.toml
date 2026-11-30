@@ -7,7 +7,6 @@ filterwarnings = ["error::RuntimeWarning"]
 
 [tool.coverage.run]
 source = ["src/strategies/defensive_carry"]
-omit = ["src/strategies/defensive_carry/research.py"]
 branch = true
 
 [tool.coverage.report]

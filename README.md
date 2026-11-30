@@ -11,6 +11,7 @@
 > | Daily equity curve | [live/equity_curve.csv](live/equity_curve.csv), [chart](live/equity_curve.png) |
 > | Trade log | [live/trades.csv](live/trades.csv) |
 > | Decision journal, one file per session | [live/runs/](live/runs/) |
+> | Backtest tables, daily curves and chart | [docs/backtest/](docs/backtest/) |
 > | What this fork changed | [FORK_CHANGES.md](FORK_CHANGES.md) |
 >
 > **In brief.** About nine tenths of the account earns the Treasury bill rate in BOXX. The rest is a sleeve of
@@ -18,12 +19,22 @@
 > volatility, with a drawdown governor on top. The return comes from carry, not from prediction, and the
 > documentation says exactly how much of the Sharpe ratio that explains.
 >
+> No keys and no network are needed to install, test and lint:
+>
 > ```bash
-> pip install -r requirements.txt          # exact pinned versions, Python 3.11
-> pytest --cov                             # 191 tests
-> export APCA_API_KEY_ID=... APCA_API_SECRET_KEY=...   # an Alpaca paper key
-> python -m src.strategies.defensive_carry.live trade --dry-run   # plan today's orders, place nothing
+> python3.11 -m venv .venv && source .venv/bin/activate
+> pip install --require-hashes -r requirements-lock.txt   # every dependency pinned and hashed
+> pytest --cov                                            # 212 tests, about a minute
+> ruff check .                                            # lint
+> ```
+>
+> The backtest figures can be checked from the committed files in [docs/backtest/](docs/backtest/). To
+> regenerate them, or to rehearse a trading run, set a free Alpaca **paper** key first:
+>
+> ```bash
+> export APCA_API_KEY_ID=... APCA_API_SECRET_KEY=...
 > python -m src.strategies.defensive_carry.research --ablations   # reproduce the backtest tables
+> python -m src.strategies.defensive_carry.live trade --dry-run   # plan today's orders, place nothing
 > ```
 >
 > ![Equity curve](live/equity_curve.png)
