@@ -76,7 +76,8 @@ def test_describe_matches_hand_computed_figures():
     assert research.describe("same", steady, reserve=steady)["Sharpe vs reserve"] == ""
 
 
-def test_ablations_each_change_what_their_label_says(config):
+def test_ablations_each_change_what_their_label_says(default_config):
+    config = default_config
     assert list(research.variants(config, ablations=False)) == [research.HEADLINE]
     table = research.variants(config, ablations=True)
     assert table[research.HEADLINE] is config
@@ -87,9 +88,11 @@ def test_ablations_each_change_what_their_label_says(config):
             field for field in config.__dataclass_fields__ if getattr(variant, field) != getattr(config, field)
         }
 
-    assert changed("2% vol target, 25% cap (the first setting)") == {"target_vol", "max_sleeve"}
-    assert changed("2% vol target only (cap unchanged)") == {"target_vol"}
-    assert changed("25% cap only (vol target unchanged)") == {"max_sleeve"}
+    first = "2% vol target, 25% cap, 0.25% band (the first setting)"
+    assert changed(first) == {"target_vol", "max_sleeve", "rebalance_band"}
+    assert changed("1% vol target, 0.25% band (traded on 2026-11-30)") == {"target_vol", "rebalance_band"}
+    assert changed("1% vol target only (band unchanged)") == {"target_vol"}
+    assert changed("0.25% vol target, 0.0625% band (not used)") == {"target_vol", "rebalance_band"}
     assert changed("no ex-dividend step-aside") == {"skip_ex_dividend"}
     assert changed("no drawdown governor") == {"dd_soft", "dd_hard"}
     assert changed("no trend filter (hold all sectors)") == {"use_trend_filter"}
@@ -102,12 +105,12 @@ def test_run_period_tabulates_every_variant_against_reserve_and_benchmark(config
     period = research.run_period("title", "slug", config, closes, {}, start, ablations=True)
     labels = [row["Variant"] for row in period.rows]
     assert labels[0] == research.HEADLINE and labels[-2:] == [research.RESERVE_ALONE, "SPY, price only"]
-    assert len(labels) == 10 and list(period.curves.columns) == labels
+    assert len(labels) == 11 and list(period.curves.columns) == labels
     assert period.curves.index[0] == closes.index[149]                    # the session before the start
     assert (period.curves.iloc[0] == 1.0).all()
     assert period.rows[-2]["Sharpe vs reserve"] == ""
     table = research.to_markdown(period.rows)
-    assert table.splitlines()[0].startswith("| Variant | CAGR |") and len(table.splitlines()) == 12
+    assert table.splitlines()[0].startswith("| Variant | CAGR |") and len(table.splitlines()) == 13
 
 
 @pytest.fixture(scope="module")

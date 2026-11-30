@@ -104,3 +104,10 @@ def test_set_global_seeds_makes_library_rngs_repeatable():
 def test_direct_construction_validates():
     with pytest.raises(ConfigError):
         DefensiveCarryConfig(sleeve_symbols=("AAA",), max_sleeve=2.0)
+
+
+def test_code_defaults_and_the_packaged_file_cannot_drift_apart(default_config):
+    """Two sources of the same settings drift unless something pins them together."""
+    from_code = DefensiveCarryConfig(sleeve_symbols=default_config.sleeve_symbols)   # the universe has no default
+    assert default_config == from_code
+    assert default_config.fingerprint() == from_code.fingerprint()

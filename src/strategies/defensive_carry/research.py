@@ -159,18 +159,23 @@ def describe(label: str, equity: pd.Series, reserve: Optional[pd.Series] = None,
 def variants(config: DefensiveCarryConfig, ablations: bool) -> Dict[str, DefensiveCarryConfig]:
     """The configured strategy and, optionally, variants that each remove or change one thing.
 
-    The volatility target and the sleeve cap were lowered together after the
-    first backtest, so each is also shown changed alone.
+    The first three variants are the settings this entry has used or considered,
+    riskiest first, so the effect of each lowering of the risk target can be seen.
     """
     table = {HEADLINE: config}
     if ablations:
         table.update(
             {
-                "2% vol target, 25% cap (the first setting)": dataclasses.replace(
-                    config, target_vol=0.02, max_sleeve=0.25
+                "2% vol target, 25% cap, 0.25% band (the first setting)": dataclasses.replace(
+                    config, target_vol=0.02, max_sleeve=0.25, rebalance_band=0.0025
                 ),
-                "2% vol target only (cap unchanged)": dataclasses.replace(config, target_vol=0.02),
-                "25% cap only (vol target unchanged)": dataclasses.replace(config, max_sleeve=0.25),
+                "1% vol target, 0.25% band (traded on 2026-11-30)": dataclasses.replace(
+                    config, target_vol=0.01, rebalance_band=0.0025
+                ),
+                "1% vol target only (band unchanged)": dataclasses.replace(config, target_vol=0.01),
+                "0.25% vol target, 0.0625% band (not used)": dataclasses.replace(
+                    config, target_vol=0.0025, rebalance_band=0.000625
+                ),
                 "no ex-dividend step-aside": dataclasses.replace(config, skip_ex_dividend=False),
                 "no drawdown governor": dataclasses.replace(config, dd_soft=0.5, dd_hard=0.6),
                 "no trend filter (hold all sectors)": dataclasses.replace(config, use_trend_filter=False),

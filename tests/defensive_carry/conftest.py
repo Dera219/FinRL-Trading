@@ -24,6 +24,10 @@ def config() -> DefensiveCarryConfig:
         vol_window_long=30,
         max_weight_in_sleeve=0.40,
         history_sessions=120,
+        # Pinned so the scenarios below do not move when the packaged settings do.
+        target_vol=0.01,
+        rebalance_band=0.0025,
+        start_date="2026-11-30",
     )
 
 

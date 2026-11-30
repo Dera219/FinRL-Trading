@@ -58,3 +58,10 @@ After an independent review of the repository. None of these changes the strateg
 - `research.py` writes its evidence to `docs/backtest/`, shows the two settings that were changed
   after the first backtest one at a time, is covered by tests and is inside the coverage gate.
 - Change notices were added to `setup.py` and `Dockerfile`.
+
+## Changed 2026-11-30: lower risk target, run restarted
+
+`config.yaml` and the matching defaults in `config.py`: `target_vol` 0.01 to 0.005, `rebalance_band`
+0.0025 to 0.00125, `start_date` 2026-11-30 to 2026-12-01. The configuration fingerprint changed from
+`f53e8404a927` to `71b014db16d8`. The reasons and the effect on the record are in
+`docs/DEFENSIVE_CARRY.md` under "Restart on 1 December". The backtest evidence was regenerated.

@@ -14,8 +14,8 @@
 > | Backtest tables, daily curves and chart | [docs/backtest/](docs/backtest/) |
 > | What this fork changed | [FORK_CHANGES.md](FORK_CHANGES.md) |
 >
-> **In brief.** About nine tenths of the account earns the Treasury bill rate in BOXX. The rest is a sleeve of
-> sector ETFs, held only in an uptrend, weighted by inverse volatility and sized to 1% annualised account
+> **In brief.** About 95% or more of the account earns the Treasury bill rate in BOXX. The rest is a sleeve of
+> sector ETFs, held only in an uptrend, weighted by inverse volatility and sized to 0.5% annualised account
 > volatility, with a drawdown governor on top. The return comes from carry, not from prediction, and the
 > documentation says exactly how much of the Sharpe ratio that explains.
 >
@@ -24,7 +24,7 @@
 > ```bash
 > python3.11 -m venv .venv && source .venv/bin/activate
 > pip install --require-hashes -r requirements-lock.txt   # every dependency pinned and hashed
-> pytest --cov                                            # 212 tests, about a minute
+> pytest --cov                                            # 213 tests, about a minute
 > ruff check .                                            # lint
 > ```
 >

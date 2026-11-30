@@ -11,4 +11,6 @@ Written by the `paper-trade` workflow. Nothing here is edited by hand.
 [`deploy/backup_trigger/`](../../deploy/backup_trigger/)) or `manual`. `started_by.run_id` is the GitHub
 Actions run: `https://github.com/Dera219/FinRL-Trading/actions/runs/<run_id>`.
 
-The first session is 2026-11-30. Dry runs write nothing here.
+The scored run starts on 2026-12-01. `2026-11-30.json` records the first trades, made the day before
+under a higher risk target; see "Restart on 1 December" in
+[`docs/DEFENSIVE_CARRY.md`](../../docs/DEFENSIVE_CARRY.md). Dry runs write nothing here.

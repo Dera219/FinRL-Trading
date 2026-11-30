@@ -39,7 +39,7 @@ class DefensiveCarryConfig:
     vol_window_long: int = 60
     max_weight_in_sleeve: float = 0.30
 
-    target_vol: float = 0.01
+    target_vol: float = 0.005
     max_sleeve: float = 0.15
     dd_window: int = 63
     dd_soft: float = 0.010
@@ -47,14 +47,14 @@ class DefensiveCarryConfig:
     dd_hard: float = 0.015
     skip_ex_dividend: bool = True
 
-    rebalance_band: float = 0.0025
+    rebalance_band: float = 0.00125
     reserve_band: float = 0.001
     cash_buffer: float = 0.002
     min_order_notional: float = 25.0
     max_order_fraction: float = 1.0
     price_tolerance: float = 0.05
 
-    start_date: str = "2026-11-30"
+    start_date: str = "2026-12-01"
     history_sessions: int = 320
     data_feed: str = "sip"
     risk_free_rate: float = 0.0
