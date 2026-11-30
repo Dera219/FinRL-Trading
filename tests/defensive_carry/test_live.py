@@ -539,3 +539,42 @@ def test_record_flags_a_halted_session_and_a_full_order_page(world):
     orders = [{"client_order_id": f"dc-20261130-{config.sleeve_symbols[0]}-buy"}] * live.ORDER_PAGE_LIMIT
     flagged = live._problems(pd.DataFrame({"date": []}), [], orders, [], None, date(2026, 11, 30), config)
     assert any("page limit" in p for p in flagged)
+
+
+# ---------------------------------------------------------------------- #
+# check: the record job fails once for each new problem, after saving
+# ---------------------------------------------------------------------- #
+def write_metrics(folder, problems):
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "metrics.json").write_text(json.dumps({"problems": problems}))
+    return folder / "metrics.json"
+
+
+def test_check_is_clean_when_the_report_lists_no_problem(tmp_path):
+    write_metrics(tmp_path / "live", [])
+    assert live.run_check(tmp_path / "live") == 0
+    assert live.main(["check", "--output-dir", str(tmp_path / "live")]) == 0
+
+
+def test_check_fails_on_a_new_problem_and_only_once(tmp_path):
+    current = tmp_path / "live"
+    write_metrics(current, ["no trading run was journalled for 2026-12-02"])
+    assert live.run_check(current) == live.EXIT_NEW_PROBLEMS                       # nothing to compare with
+    before = write_metrics(tmp_path / "before", [])
+    assert live.run_check(current, before) == live.EXIT_NEW_PROBLEMS               # new since the last run
+    same = write_metrics(tmp_path / "same", ["no trading run was journalled for 2026-12-02"])
+    assert live.run_check(current, same) == 0                                      # already announced
+    write_metrics(current, ["no trading run was journalled for 2026-12-02", "orders not filled: x"])
+    assert live.main(["check", "--output-dir", str(current), "--previous", str(same)]) == live.EXIT_NEW_PROBLEMS
+
+
+def test_check_treats_an_unreadable_report_as_a_failure_and_a_bad_previous_as_empty(tmp_path):
+    current = tmp_path / "live"
+    assert live.run_check(current) == 1                                            # no report at all
+    write_metrics(current, ["a problem"])
+    broken = tmp_path / "broken.json"
+    broken.write_text("{not json")
+    assert live.run_check(current, broken) == live.EXIT_NEW_PROBLEMS
+    assert live.run_check(current, tmp_path / "missing.json") == live.EXIT_NEW_PROBLEMS
+    (current / "metrics.json").write_text("{not json")
+    assert live.run_check(current) == 1

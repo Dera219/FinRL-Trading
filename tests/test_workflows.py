@@ -74,3 +74,13 @@ def test_workflows_install_the_hashed_lock_and_the_lock_matches_the_direct_pins(
     for pin in pins:
         assert f"\n{pin} \\\n" in "\n" + lock, f"{pin} is not in the lock file"
     assert "--hash=sha256:" in lock
+
+
+def test_the_record_job_saves_everything_before_it_can_fail_on_a_problem():
+    document = load(next(p for p in WORKFLOWS if p.name == "paper-record.yml"))
+    steps = [step.get("name", step.get("run", step.get("uses", ""))) for step in document["jobs"]["record"]["steps"]]
+    order = [steps.index(name) for name in (
+        "Keep the report as it stood before this run", "Record", "Commit the records",
+        "Post the status to the log issue (first run of the evening only)", "Fail if the report lists a new problem",
+    )]
+    assert order == sorted(order) and order[-1] == len(steps) - 1

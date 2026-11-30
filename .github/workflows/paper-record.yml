@@ -38,6 +38,9 @@ jobs:
           cache: pip
       - run: pip install --require-hashes -r requirements-lock.txt
 
+      - name: Keep the report as it stood before this run
+        run: cp live/metrics.json "$RUNNER_TEMP/metrics-before.json" 2>/dev/null || true
+
       - name: Record
         run: python -m src.strategies.defensive_carry.live record
 
@@ -55,3 +58,8 @@ jobs:
               | grep -oE '[0-9]+$')
           fi
           gh issue comment "$number" --body-file live/STATUS.md
+
+      # Last, so the records above are saved first. A failed job is how the
+      # repository owner gets notified; a problem is announced once, not on every run.
+      - name: Fail if the report lists a new problem
+        run: python -m src.strategies.defensive_carry.live check --previous "$RUNNER_TEMP/metrics-before.json"

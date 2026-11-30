@@ -477,20 +477,64 @@ def _problems(
 
 
 # ---------------------------------------------------------------------- #
+# check
+# ---------------------------------------------------------------------- #
+EXIT_NEW_PROBLEMS = 2
+
+
+def _recorded_problems(path: Path) -> List[str]:
+    """The problems listed in a ``metrics.json``; raises if the file cannot be read."""
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    return [str(problem) for problem in payload.get("problems", [])]
+
+
+def run_check(output_dir: Path, previous: Optional[Path] = None) -> int:
+    """Exit status for the record job: non-zero when the report lists a problem not seen before.
+
+    The workflow runs this last, after the records are committed and posted, so
+    a bad day still leaves its full record. A failed job is what makes GitHub
+    notify the repository owner. A problem already present in ``previous`` (the
+    report as it stood before this run) does not fail the job again: a standing
+    problem is announced once, not twice a day for the rest of the run.
+    """
+    try:
+        problems = _recorded_problems(output_dir / "metrics.json")
+    except (OSError, ValueError) as exc:
+        logger.error("check: cannot read the report: %s", exc)
+        return 1
+    known: List[str] = []
+    if previous is not None and previous.exists():
+        try:
+            known = _recorded_problems(previous)
+        except (OSError, ValueError):
+            known = []
+    fresh = [problem for problem in problems if problem not in known]
+    for problem in fresh:
+        logger.error("check: new problem: %s", problem)
+    if fresh:
+        return EXIT_NEW_PROBLEMS
+    logger.info("check: %d problem(s) listed, none new", len(problems))
+    return 0
+
+
+# ---------------------------------------------------------------------- #
 # CLI
 # ---------------------------------------------------------------------- #
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="defensive_carry.live", description=__doc__.split("\n\n")[0])
-    parser.add_argument("command", choices=["trade", "record"])
+    parser.add_argument("command", choices=["trade", "record", "check"])
     parser.add_argument("--config", default=None, help="path to a config YAML (default: the packaged one)")
     parser.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR), help="where records are written")
     parser.add_argument("--dry-run", action="store_true", help="trade: plan and print, place nothing")
+    parser.add_argument("--previous", default=None, help="check: the metrics.json from before this run")
     return parser
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     setup_logging(logging.INFO)
+    if args.command == "check":
+        return run_check(Path(args.output_dir), Path(args.previous) if args.previous else None)
     config = load_config(args.config)
     output_dir = Path(args.output_dir)
     if args.command == "trade":

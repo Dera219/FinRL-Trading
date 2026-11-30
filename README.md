@@ -24,7 +24,7 @@
 > ```bash
 > python3.11 -m venv .venv && source .venv/bin/activate
 > pip install --require-hashes -r requirements-lock.txt   # every dependency pinned and hashed
-> pytest --cov                                            # 213 tests, about a minute
+> pytest --cov                                            # 217 tests, about a minute
 > ruff check .                                            # lint
 > ```
 >

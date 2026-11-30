@@ -296,7 +296,7 @@ Three GitHub Actions workflows in [`.github/workflows/`](../.github/workflows/):
 | Workflow | When (New York) | What |
 |---|---|---|
 | `paper-trade` | 10:05, retried 11:05 and 12:05, weekdays | The trading run; commits `live/runs/<date>.json` |
-| `paper-record` | 16:30 and 21:30, weekdays | Rebuilds the public records from the broker and commits them |
+| `paper-record` | 16:30 and 21:30, weekdays | Rebuilds the public records from the broker and commits them; then fails, which notifies the owner, if the report lists a problem it did not list before |
 | `ci` | pushes and pull requests that change code | Lint and the test suite, coverage gate at 90% |
 
 GitHub's scheduler is best-effort: on this fork it has dropped one slot and run
@@ -359,7 +359,7 @@ because the paper account had been used for earlier experiments.
   input.
 - The parameters live in one file. Their SHA-256 fingerprint is written into
   every run journal, so a silent parameter change would be visible.
-- `pytest` runs 213 tests and needs no keys and no network: invariants on
+- `pytest` runs 217 tests and needs no keys and no network: invariants on
   random markets, no-lookahead tests for the strategy and for the backtest,
   hand-computed metrics, a fake broker for order handling, end-to-end runs of
   both scheduled jobs, and the script that produces the tables above.
