@@ -59,6 +59,7 @@ from .journal import (
     parse_portfolio_history,
     plot_equity_curve,
     render_status,
+    run_for_session,
     summarise_curve,
     write_equity_curve,
     write_json,
@@ -397,8 +398,10 @@ def run_record(config: DefensiveCarryConfig, output_dir: Path) -> Dict[str, Any]
     reserve_closes = _reserve_closes(config, data_client, curve)
     carry_sharpe = carry_adjusted(curve, reserve_closes)
     last_run = latest_run(output_dir / "runs")
+    in_window = [s for s in completed if s >= config.start]
+    checked_run = run_for_session(output_dir / "runs", in_window[-1]) if in_window else None
 
-    problems = _problems(curve, completed, orders, trades, last_run, today, config)
+    problems = _problems(curve, completed, orders, trades, checked_run, today, config)
     positions = manager.get_positions()
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -445,7 +448,7 @@ def _problems(
     completed: Sequence[date],
     orders: Sequence[Dict[str, Any]],
     trades: Sequence[Dict[str, Any]],
-    last_run: Optional[Dict[str, Any]],
+    session_run: Optional[Dict[str, Any]],
     today: date,
     config: DefensiveCarryConfig,
 ) -> List[str]:
@@ -467,11 +470,11 @@ def _problems(
         )
     if in_window:
         expected = in_window[-1].isoformat()
-        if last_run is None or last_run.get("session") != expected:
+        if session_run is None or session_run.get("session") != expected:
             problems.append(f"no trading run was journalled for {expected}")
-        elif last_run.get("status") not in OK_STATUSES:
-            problems.append(f"trading run {expected}: {last_run.get('status')}: {last_run.get('message')}")
-        elif last_run.get("status") == "halted":
+        elif session_run.get("status") not in OK_STATUSES:
+            problems.append(f"trading run {expected}: {session_run.get('status')}: {session_run.get('message')}")
+        elif session_run.get("status") == "halted":
             problems.append(f"trading was halted on {expected} by the kill switch (live/HALT)")
     return problems
 

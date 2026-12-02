@@ -328,6 +328,22 @@ def latest_run(runs_dir: Path) -> Optional[Dict[str, Any]]:
         return None
 
 
+def run_for_session(runs_dir: Path, session: date) -> Optional[Dict[str, Any]]:
+    """The trading-run journal of one session, or None if it has none.
+
+    The record job can run hours late, after the next session has already
+    traded, so "the newest journal" is not always the one being checked.
+    """
+    path = runs_dir / f"{session.isoformat()}.json"
+    if not path.is_file():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        logger.warning("could not read %s: %s", path, exc)
+        return None
+
+
 def history_window_start(start: date) -> str:
     """RFC 3339 timestamp safely before the baseline session."""
     return f"{(start - timedelta(days=10)).isoformat()}T00:00:00Z"

@@ -327,6 +327,21 @@ def test_record_reports_problems(world):
     assert any("no trading run was journalled for 2026-11-30" in p for p in problems)
 
 
+def test_late_record_checks_the_journal_of_the_session_it_reports(world):
+    """A record job that arrives after the next session has traded must not raise a false alarm."""
+    broker, _, output, config = world
+    assert live.run_trade(config, output)["status"] == "traded"
+    broker.now, broker.is_open = broker.now.replace(hour=16, minute=30), False
+    assert live.run_record(config, output)["problems"] == []
+    runs = output / "runs"
+    first = json.loads((runs / "2026-11-30.json").read_text())
+    (runs / "2026-12-01.json").write_text(json.dumps({**first, "session": "2026-12-01"}))
+    metrics = live.run_record(config, output)
+    assert metrics["as_of"] == "2026-11-30" and metrics["problems"] == []
+    (runs / "2026-11-30.json").unlink()
+    assert any("no trading run was journalled for 2026-11-30" in p for p in live.run_record(config, output)["problems"])
+
+
 def test_record_before_the_first_session_shows_only_the_baseline(world):
     broker, _, output, config = world
     broker.now, broker.is_open = datetime.fromisoformat("2026-11-27T14:30:00").replace(tzinfo=NY), False
