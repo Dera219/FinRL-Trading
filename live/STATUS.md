@@ -18,7 +18,7 @@ Ratios over fewer than five sessions are noise; they are shown for completeness.
 
 ## Problems
 
-- no trading run was journalled for 2026-12-01
+None.
 
 ## Last trading run
 
@@ -29,13 +29,13 @@ Sleeve 2.50% of equity, sleeve volatility estimate 20.0%, drawdown governor norm
 
 | Symbol | Quantity | Value | Weight |
 |---|---:|---:|---:|
-| BOXX | 817.8572 | $97,562.18 | 97.72% |
-| XLF | 6.9628 | $399.29 | 0.40% |
-| XLP | 4.2228 | $387.12 | 0.39% |
-| XLB | 7.0992 | $366.46 | 0.37% |
-| XLV | 1.9794 | $364.76 | 0.37% |
-| XLY | 2.5300 | $307.47 | 0.31% |
-| XLE | 4.3945 | $280.84 | 0.28% |
+| BOXX | 817.8572 | $97,558.09 | 97.72% |
+| XLF | 6.9628 | $399.25 | 0.40% |
+| XLP | 4.2228 | $387.00 | 0.39% |
+| XLB | 7.0992 | $365.82 | 0.37% |
+| XLV | 1.9794 | $364.03 | 0.36% |
+| XLY | 2.5300 | $306.93 | 0.31% |
+| XLE | 4.3945 | $280.99 | 0.28% |
 
 ## Orders on 2026-12-01
 
