@@ -1,14 +1,16 @@
 {
   "annualised_volatility": null,
   "as_of": "2026-12-01",
-  "best_day": -1.4018980297403338e-05,
+  "best_day": -0.0002617543892676766,
   "config_fingerprint": "71b014db16d8223d14f7151a56a172229d554491eeb5f957115a3a67925eeaae",
-  "current_drawdown": 1.4018980297403338e-05,
-  "end_equity": 99863.21,
-  "generated_at": "2026-12-02T02:45:56Z",
-  "max_drawdown": 1.4018980297403338e-05,
+  "current_drawdown": 0.0002617543892676766,
+  "end_equity": 99838.47,
+  "generated_at": "2026-12-02T16:59:26Z",
+  "max_drawdown": 0.0002617543892676766,
   "positive_days": 0.0,
-  "problems": [],
+  "problems": [
+    "no trading run was journalled for 2026-12-01"
+  ],
   "risk_free_rate": 0.0,
   "sessions": 1,
   "sharpe": null,
@@ -17,7 +19,7 @@
   "stability_r2": null,
   "start_equity": 99864.61,
   "strategy": "defensive_carry",
-  "total_return": -1.4018980297403338e-05,
+  "total_return": -0.0002617543892676766,
   "version": "1.0.0",
-  "worst_day": -1.4018980297403338e-05
+  "worst_day": -0.0002617543892676766
 }
