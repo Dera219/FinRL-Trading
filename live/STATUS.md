@@ -4,7 +4,7 @@ Session 4 of 30. Strategy `defensive_carry` v1.0.0, config `71b014db16d8`.
 
 | | |
 |---|---|
-| Equity | $99,893.61 (provisional) |
+| Equity | $99,893.61 |
 | Day | +0.020% |
 | Since start | +0.029% (from $99,864.61) |
 | Drawdown now / max | 0.000% / 0.026% |
