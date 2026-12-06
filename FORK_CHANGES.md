@@ -65,3 +65,18 @@ After an independent review of the repository. None of these changes the strateg
 0.0025 to 0.00125, `start_date` 2026-11-30 to 2026-12-01. The configuration fingerprint changed from
 `f53e8404a927` to `71b014db16d8`. The reasons and the effect on the record are in
 `docs/DEFENSIVE_CARRY.md` under "Restart on 1 December". The backtest evidence was regenerated.
+
+## Changed 2026-12-02: reporting fix (no trading logic)
+
+`live.py` (`run_record`, `_problems`) and `journal.py` (`run_for_session`): the daily report now
+checks the journal of the session it reports on, not the newest journal. A record job that
+GitHub delivered nineteen hours late had raised a false "no trading run was journalled" problem.
+The order path, the strategy and the configuration were not touched (commit `72b4bc2`).
+
+## Changed 2026-12-06: documentation corrections (no trading logic, no parameter change)
+
+Stale statements in `README.md`, `docs/DEFENSIVE_CARRY.md`, `deploy/backup_trigger/README.md`,
+`live/runs/README.md` and the header comment of `config.yaml` were corrected, and the runs that
+were started by hand are now listed in the design document. The parsed configuration and its
+fingerprint (`71b014db16d8`) are unchanged. The headline backtest figures quoted earlier in this
+file (Sharpe 4.24 to 4.30) describe the 1% setting; the configured 0.5% setting is 7.35.

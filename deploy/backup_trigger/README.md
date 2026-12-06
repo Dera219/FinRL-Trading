@@ -1,13 +1,14 @@
 # Backup starter for the scheduled workflows
 
 GitHub's scheduler is best-effort. On 2026-11-27, the day the workflows were
-installed, the first scheduled `paper-record` run (21:30 UTC) never started.
+installed, the first scheduled `paper-record` run (21:30 UTC) had not started ninety
+minutes after its slot (it arrived about six hours late).
 A dropped trading slot would cost a session, so a second, independent clock
 was added before the first trading day.
 
 A systemd timer on a separate always-on machine runs `trigger.py` fifteen
-minutes after each scheduled slot. If GitHub started a scheduled run for that
-slot, it does nothing. If not, it starts the same workflow through the GitHub
+minutes after each scheduled slot. If GitHub's scheduler started a run of that
+workflow in the previous 45 minutes, it does nothing. If not, it starts the same workflow through the GitHub
 API (`workflow_dispatch`, with `dry_run=false` and `origin=backup-timer` for the
 trading job, so the run journal records that the timer started it).
 
@@ -19,7 +20,9 @@ What it is not:
 - It cannot trade twice. A second start for a session finds that session's
   journal or orders and stops (`already_ran` / `already_traded`).
 
-No person is involved in any run.
+No person is involved in any trading run. The few record jobs and dry runs
+that were started by hand are listed in `docs/DEFENSIVE_CARRY.md` under "How to
+check that nobody intervened".
 
 ## Install
 

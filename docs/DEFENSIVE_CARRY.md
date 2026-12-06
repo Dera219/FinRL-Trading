@@ -11,8 +11,9 @@ bill rate (BOXX, a US-listed ETF). The rest is a small sleeve of the eleven
 Select Sector SPDR ETFs. A sector is held only while it is above its 200-day
 average; the sectors held are weighted by inverse volatility; and the sleeve as
 a whole is sized to add 0.5% of annualised volatility to the account, never
-above 15% of equity. A drawdown governor halves the sleeve when the account is
-1.0% below its recent peak and closes it at 1.5%. The strategy runs once per
+above 15% of equity. A drawdown governor halves the sleeve's target when the account is
+1.0% below its recent peak and sets it to zero at 1.5%; at the present sleeve
+size that is a backstop that market moves alone are very unlikely to reach. The strategy runs once per
 session and trades a name only when it is more than 0.125% of equity away from
 its target.
 
@@ -57,8 +58,10 @@ The framework's own reference strategy trades ETFs too, including gold and
 silver funds. Whether a cash-like ETF such as BOXX is welcome was put to the
 organisers before the first trade
 ([issue #98](https://github.com/AI4Finance-Foundation/FinRL-Trading/issues/98));
-any answer will be recorded here. If the answer is no, setting
-`reserve_symbol: null` runs the same code with a cash reserve.
+any answer will be recorded here. There has been none so far. If the answer is
+no, there is no switch to flip: with `reserve_symbol: null` the run would treat
+the BOXX it already holds as a position it does not manage and refuse to trade,
+so a cash-reserve version would need a new account and a new run.
 
 **The spirit.** The page says the challenge exists because "backtests look
 impressive, yet few strategies survive real market conditions", and that
@@ -86,8 +89,10 @@ only the reserve would have earned. That figure is 0.10 for 2023 to 2026 and
 in this repository claims one.
 
 The headline Sharpe ratio is computed against a 0% risk-free rate. Measured
-against the bill rate it is close to zero. Both figures are published every day
-in [`live/STATUS.md`](../live/STATUS.md).
+against the bill rate it is close to zero and may be negative, because the
+reserve earns slightly less than bills. [`live/STATUS.md`](../live/STATUS.md)
+publishes two figures every day: the Sharpe ratio at 0%, and the Sharpe ratio
+net of the reserve's own return.
 
 ## Restart on 1 December
 
@@ -105,7 +110,7 @@ story, so that nobody has to reconstruct it from the commit history.
   scored measure improves as the sleeve shrinks, so the first choice of 1% had
   been arbitrary. The backtest table shows the 2%, 1%, 0.5% and 0.25% settings
   side by side. 0.5% was chosen over 0.25% by judgement: at 0.25% the equity
-  position would be about 1% of the account, too small to call a strategy.
+  position would be about 1.5% of the account, too small to call a strategy.
 - Changing a parameter during a run would break the rule against intervention,
   so the 30 sessions were restarted instead. The equity curve's baseline is the
   close of 30 November, with the positions bought that day. The first run of
@@ -128,7 +133,7 @@ ineligible names afterwards and renormalising.
 | T, timing | A sector is eligible only if its last close is above its 200-day average | `signals.trend_eligible` |
 | A, allocation | Inverse 60-day volatility, each name capped at 30% of the sleeve; when few sectors qualify the shortfall is left in the reserve | `signals.inverse_volatility_weights` |
 | R, risk overlay | Sleeve fraction = min(15%, 0.5% / sleeve volatility), where sleeve volatility is the larger of the 20-day and 60-day estimates | `risk.volatility_target_fraction` |
-| R, risk overlay | Drawdown from the 63-session peak: at 1.0% the sleeve is halved, at 1.5% it is closed | `risk.drawdown_governor` |
+| R, risk overlay | Drawdown from the 63-session peak: at 1.0% the sleeve target is halved, at 1.5% it is zero; a cut smaller than the rebalance band is not traded | `risk.drawdown_governor` |
 | R, venue | A name that goes ex-dividend on the next session is not held overnight | `risk.ex_dividend_blocked` |
 | Reserve | Everything not in the sleeve, less a 0.2% cash buffer | `strategy.decide` |
 
@@ -139,8 +144,9 @@ then depend on the positions actually held. Each risk control can only make the
 sleeve smaller.
 
 Two execution thresholds keep small orders out: a sleeve name trades only when
-it is 0.125% of equity off target, the reserve only when 0.1% of equity is
-waiting to be swept, and no order is smaller than $25.
+it is 0.125% of equity off target, the reserve only when cash exceeds the 0.2%
+buffer by a further 0.1% of equity, and no rebalancing order is smaller than
+$25 (a name leaving the sleeve is always sold).
 
 ### What of FinRL-X is used
 
@@ -302,7 +308,7 @@ Three GitHub Actions workflows in [`.github/workflows/`](../.github/workflows/):
 | `ci` | pushes and pull requests that change code | Lint and the test suite, coverage gate at 90% |
 
 GitHub's scheduler is best-effort: on this fork it has dropped slots and run
-others between about 1.5 and 19 hours late. A second clock on a separate machine
+others between about 1 and 24 hours late. A second clock on a separate machine
 ([`deploy/backup_trigger/`](../deploy/backup_trigger/)) therefore starts the
 same workflow fifteen minutes after a slot if GitHub has not. It holds no
 broker keys and makes no decision. In the run so far the backup clock has
@@ -313,8 +319,9 @@ started every run that traded.
 The rules require "no manual intervention during execution". A repository
 cannot prove a negative, but it can make intervention visible:
 
-- Every start of the trading job while the market is open, including the ones
-  that stand down because the session is already done, appends
+- Every start of the trading job while the market is open and on or after the
+  start date, including the ones that stand down because the session is
+  already done, appends
   a line to `live/runs/<date>.attempts.jsonl` with its time, outcome, the
   commit it ran and how it was started: `github-schedule`, `backup-timer` or
   `manual`, with the GitHub run id. A run id can be opened at
@@ -324,6 +331,17 @@ cannot prove a negative, but it can make intervention visible:
   origin and by their time: 10:20, 11:20 or 12:20 New York time, on a slot
   where GitHub's scheduler has not started a run in the previous 45 minutes.
   A start outside those times with the origin `manual` would be a person.
+  Dry runs, and starts that stop because the market is closed or the start
+  date has not arrived, are not logged there; they are in the Actions history.
+- Starts made by hand, all of them listed: on 30 November, after the
+  parameter change, one dry run of the trading job at 10:55 New York time
+  (run 46455820820: orders planned, none placed) and one record job at 11:02
+  (run 46457311206). The backup clock's 11:20 and 12:20 starts that day (runs
+  46460740587 and 46472196747) stopped because the restarted run had not
+  begun. On 2 December one record job was started by hand at 12:25 (run
+  46933266444) to republish the report after the reporting fix in `72b4bc2`.
+  The record job reads the broker and rewrites `live/`; it places no orders.
+  No trading run that placed an order was started by hand.
 - A finished session's journal is never rewritten by a later attempt.
 - The parameters' SHA-256 fingerprint is in every journal, so a changed
   parameter shows.
@@ -379,7 +397,8 @@ because the paper account had been used for earlier experiments.
   takes the drop.
 - A run refuses to trade if any symbol's live price is more than 5% from its
   last close, treating that as bad data. On a day with a genuine 5% gap in a
-  sector fund the strategy therefore holds its positions and cannot cut risk
+  sector fund that run places no orders at all; the two later slots try again,
+  and if the gap persists the strategy holds its positions and cannot cut risk
   until the next session. The sleeve's size bounds the cost: at a 15% sleeve a
   5% gap in every sector at once is 0.75% of equity.
 - GitHub's scheduler is best-effort; that is why there are three attempts and
