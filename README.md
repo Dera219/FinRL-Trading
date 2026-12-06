@@ -1,7 +1,8 @@
 > ## This fork: an entry for the AI4Finance Open Trading Challenge
 >
 > **Defensive Carry** is a low-volatility strategy built on FinRL-X and run on an Alpaca **paper** account by
-> scheduled GitHub Actions, with no manual intervention.
+> GitHub Actions on a timer, with no manual intervention. (GitHub's own scheduler runs late on this fork, so a
+> backup clock starts the same workflow; in practice it has started every trading run. See the design document.)
 >
 > | | |
 > |---|---|
@@ -24,7 +25,7 @@
 > ```bash
 > python3.11 -m venv .venv && source .venv/bin/activate
 > pip install --require-hashes -r requirements-lock.txt   # every dependency pinned and hashed
-> pytest --cov                                            # 217 tests, about a minute
+> pytest --cov                                            # 218 tests, a few minutes
 > ruff check .                                            # lint
 > ```
 >

@@ -1,7 +1,10 @@
 # Defensive Carry strategy configuration (v1.0.0).
-# Every number here was fixed before the first paper order and is not
-# changed during the run; the SHA-256 of the parsed values is stamped into
-# every daily run journal (see config.py: DefensiveCarryConfig.fingerprint).
+# Nothing here changes during the scored run (from 2026-12-01). Two values,
+# target_vol and rebalance_band, were changed once, on 2026-11-30 after the
+# first day's fills, and the run was restarted (see docs: "Restart on 1
+# December"). The SHA-256 of the parsed values is stamped into every daily
+# run journal (see config.py: DefensiveCarryConfig.fingerprint); comments
+# are not part of it.
 
 name: defensive_carry
 version: 1.0.0

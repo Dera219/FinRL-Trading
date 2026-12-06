@@ -185,8 +185,8 @@ Method, so the numbers can be judged:
   ex-dividend.
 - The decision for session D sees closes up to D-1 and is assumed to take
   effect at the close of D, one part-day later than the live run trades.
-- Two things differ from live and are not modelled: the live run trades at
-  about 10:05 on live prices, and its drawdown governor also sees the account's
+- Two things differ from live and are not modelled: the live run trades in
+  the morning (about 10:20 in practice) on live prices, and its drawdown governor also sees the account's
   equity at that moment; the backtest's governor sees equity up to D-1.
 - Every trade pays 2 basis points.
 - Prices are split-adjusted from the corporate-actions record and are not
@@ -261,7 +261,9 @@ How to read this:
 
 ## Execution and safety
 
-`live.py trade` runs each session at about 10:05 New York time. It loads prices
+`live.py trade` runs each session in the morning, New York time: 10:05 by
+GitHub's scheduler, or 10:20 when the backup clock starts it, which so far has
+been every session. It loads prices
 through the previous close, reads the account, computes target weights and
 places market day orders: sells first, then buys sized to the cash that has
 actually arrived. All twelve symbols were checked as tradable and fractionable
@@ -295,30 +297,33 @@ Three GitHub Actions workflows in [`.github/workflows/`](../.github/workflows/):
 
 | Workflow | When (New York) | What |
 |---|---|---|
-| `paper-trade` | 10:05, retried 11:05 and 12:05, weekdays | The trading run; commits `live/runs/<date>.json` |
-| `paper-record` | 16:30 and 21:30, weekdays | Rebuilds the public records from the broker and commits them; then fails, which notifies the owner, if the report lists a problem it did not list before |
+| `paper-trade` | 10:05, retried 11:05 and 12:05, weekdays (backup clock: 10:20, 11:20, 12:20) | The trading run; commits `live/runs/<date>.json` |
+| `paper-record` | 16:30 and 21:30, weekdays (backup clock: 16:45, 21:45) | Rebuilds the public records from the broker and commits them; then fails, which notifies the owner, if the report lists a problem it did not list before |
 | `ci` | pushes and pull requests that change code | Lint and the test suite, coverage gate at 90% |
 
-GitHub's scheduler is best-effort: on this fork it has dropped one slot and run
-another 57 minutes late. A second clock on a separate machine
+GitHub's scheduler is best-effort: on this fork it has dropped slots and run
+others between about 1.5 and 19 hours late. A second clock on a separate machine
 ([`deploy/backup_trigger/`](../deploy/backup_trigger/)) therefore starts the
 same workflow fifteen minutes after a slot if GitHub has not. It holds no
-broker keys and makes no decision.
+broker keys and makes no decision. In the run so far the backup clock has
+started every run that traded.
 
 ### How to check that nobody intervened
 
 The rules require "no manual intervention during execution". A repository
 cannot prove a negative, but it can make intervention visible:
 
-- Every start of the trading job, including the ones that stand down, appends
+- Every start of the trading job while the market is open, including the ones
+  that stand down because the session is already done, appends
   a line to `live/runs/<date>.attempts.jsonl` with its time, outcome, the
   commit it ran and how it was started: `github-schedule`, `backup-timer` or
   `manual`, with the GitHub run id. A run id can be opened at
   `github.com/Dera219/FinRL-Trading/actions/runs/<id>`.
 - Backup starts appear in GitHub as started by the repository owner, because
   the timer uses the owner's token. They are told apart by the `backup-timer`
-  origin and by their time: 10:20, 11:20 or 12:20 New York time, only on a
-  slot where no scheduled run exists.
+  origin and by their time: 10:20, 11:20 or 12:20 New York time, on a slot
+  where GitHub's scheduler has not started a run in the previous 45 minutes.
+  A start outside those times with the origin `manual` would be a person.
 - A finished session's journal is never rewritten by a later attempt.
 - The parameters' SHA-256 fingerprint is in every journal, so a changed
   parameter shows.
@@ -359,7 +364,7 @@ because the paper account had been used for earlier experiments.
   input.
 - The parameters live in one file. Their SHA-256 fingerprint is written into
   every run journal, so a silent parameter change would be visible.
-- `pytest` runs 217 tests and needs no keys and no network: invariants on
+- `pytest` runs 218 tests and needs no keys and no network: invariants on
   random markets, no-lookahead tests for the strategy and for the backtest,
   hand-computed metrics, a fake broker for order handling, end-to-end runs of
   both scheduled jobs, and the script that produces the tables above.
@@ -379,4 +384,4 @@ because the paper account had been used for earlier experiments.
   5% gap in every sector at once is 0.75% of equity.
 - GitHub's scheduler is best-effort; that is why there are three attempts and
   a backup clock.
-- The live run trades at about 10:05 on prices the backtest takes at the close.
+- The live run trades in the morning (about 10:20) on prices the backtest takes at the close.
