@@ -373,25 +373,33 @@ def _live_prices(
 # record
 # ---------------------------------------------------------------------- #
 def run_record(config: DefensiveCarryConfig, output_dir: Path) -> Dict[str, Any]:
-    """Rebuild every public record from the broker. Raises on failure."""
+    """Rebuild every public record from the broker. Raises on failure.
+
+    Every broker call here is a read, so each is retried: one transient error
+    must not fail the job and raise a false alarm.
+    """
     manager, data_client = build_clients(config)
-    context = session_context(manager)
+    context = with_retries(lambda: session_context(manager))
     today: date = context["today"]
 
     first = config.start - timedelta(days=15)
-    calendar = manager.get_calendar(first.isoformat(), today.isoformat())
+    calendar = with_retries(lambda: manager.get_calendar(first.isoformat(), today.isoformat()))
     sessions = [date.fromisoformat(row["date"]) for row in calendar]
     completed = [s for s in sessions if s < today or (s == today and context["closed_for_day"])]
 
-    account = read_account(manager)
+    account = with_retries(lambda: read_account(manager))
     history = parse_portfolio_history(
-        manager.get_portfolio_history(timeframe="1D", start=history_window_start(config.start))
+        with_retries(
+            lambda: manager.get_portfolio_history(timeframe="1D", start=history_window_start(config.start))
+        )
     )
     provisional = {today: account.equity} if completed and completed[-1] == today else {}
     curve = build_equity_curve(history, completed, config.start, provisional)
 
     after = f"{(config.start - timedelta(days=1)).isoformat()}T00:00:00Z"
-    orders = manager.get_orders(status="all", limit=ORDER_PAGE_LIMIT, direction="asc", after=after)
+    orders = with_retries(
+        lambda: manager.get_orders(status="all", limit=ORDER_PAGE_LIMIT, direction="asc", after=after)
+    )
     trades = build_trade_log(orders)
 
     summary = summarise_curve(curve, config.risk_free_rate)
@@ -402,7 +410,7 @@ def run_record(config: DefensiveCarryConfig, output_dir: Path) -> Dict[str, Any]
     checked_run = run_for_session(output_dir / "runs", in_window[-1]) if in_window else None
 
     problems = _problems(curve, completed, orders, trades, checked_run, today, config)
-    positions = manager.get_positions()
+    positions = with_retries(manager.get_positions)
 
     output_dir.mkdir(parents=True, exist_ok=True)
     write_equity_curve(output_dir / "equity_curve.csv", curve)
@@ -471,7 +479,16 @@ def _problems(
     if in_window:
         expected = in_window[-1].isoformat()
         if session_run is None or session_run.get("session") != expected:
-            problems.append(f"no trading run was journalled for {expected}")
+            placed = [t for t in trades if str(t.get("session")) == expected]
+            if placed:
+                # The run traded but its journal never reached the repository
+                # (a failed push). Say that, not that no run happened.
+                problems.append(
+                    f"the journal for {expected} is missing, but {len(placed)} order(s) of that session "
+                    "are in the trade log: the run traded and its journal was not committed"
+                )
+            else:
+                problems.append(f"no trading run was journalled for {expected}")
         elif session_run.get("status") not in OK_STATUSES:
             problems.append(f"trading run {expected}: {session_run.get('status')}: {session_run.get('message')}")
         elif session_run.get("status") == "halted":

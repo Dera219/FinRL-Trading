@@ -1,6 +1,8 @@
 # The daily trading run on the Alpaca PAPER account. No person is involved:
-# the schedule starts it, the strategy decides, and the run's journal is
-# committed back to this repository by the workflow itself.
+# a clock starts it (GitHub's scheduler below, or the backup clock in
+# deploy/backup_trigger/ when GitHub is late, which in practice is most days),
+# the strategy decides, and the run's journal is committed back to this
+# repository by the workflow itself.
 name: paper-trade
 
 on:

@@ -80,3 +80,9 @@ Stale statements in `README.md`, `docs/DEFENSIVE_CARRY.md`, `deploy/backup_trigg
 were started by hand are now listed in the design document. The parsed configuration and its
 fingerprint (`71b014db16d8`) are unchanged. The headline backtest figures quoted earlier in this
 file (Sharpe 4.24 to 4.30) describe the 1% setting; the configured 0.5% setting is 7.35.
+
+Also on 2026-12-06, reporting only: every broker read in the record job is retried, so one
+transient error no longer fails the job; and a session whose orders are in the trade log but whose
+journal is missing is reported as exactly that, not as "no trading run". The header comment of
+`paper-trade.yml` now says a clock starts the run (the scheduler or the backup clock). The order
+path, the strategy and the configuration were not touched.

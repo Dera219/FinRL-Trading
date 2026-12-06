@@ -89,8 +89,11 @@ only the reserve would have earned. That figure is 0.10 for 2023 to 2026 and
 in this repository claims one.
 
 The headline Sharpe ratio is computed against a 0% risk-free rate. Measured
-against the bill rate it is close to zero and may be negative, because the
-reserve earns slightly less than bills. [`live/STATUS.md`](../live/STATUS.md)
+against the Treasury bill rate it is about zero: -0.08 against the 13-week bill
+and -0.01 against the 4-week bill over 2023 to 2026 (US Treasury daily bill
+rates, coupon equivalent, accrued over calendar days), because the reserve
+earns slightly less than bills. On that measure a plain holding of SPY scored
+0.84 over the same period. [`live/STATUS.md`](../live/STATUS.md)
 publishes two figures every day: the Sharpe ratio at 0%, and the Sharpe ratio
 net of the reserve's own return.
 
@@ -382,7 +385,7 @@ because the paper account had been used for earlier experiments.
   input.
 - The parameters live in one file. Their SHA-256 fingerprint is written into
   every run journal, so a silent parameter change would be visible.
-- `pytest` runs 218 tests and needs no keys and no network: invariants on
+- `pytest` runs 221 tests and needs no keys and no network: invariants on
   random markets, no-lookahead tests for the strategy and for the backtest,
   hand-computed metrics, a fake broker for order handling, end-to-end runs of
   both scheduled jobs, and the script that produces the tables above.

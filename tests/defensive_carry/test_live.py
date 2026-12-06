@@ -339,7 +339,53 @@ def test_late_record_checks_the_journal_of_the_session_it_reports(world):
     metrics = live.run_record(config, output)
     assert metrics["as_of"] == "2026-11-30" and metrics["problems"] == []
     (runs / "2026-11-30.json").unlink()
-    assert any("no trading run was journalled for 2026-11-30" in p for p in live.run_record(config, output)["problems"])
+    assert any("journal for 2026-11-30 is missing" in p for p in live.run_record(config, output)["problems"])
+
+
+def test_record_survives_a_transient_broker_error(world, monkeypatch):
+    """One failed read must not fail the record job: every broker call in it is retried."""
+    broker, _, output, config = world
+    live.run_trade(config, output)
+    broker.now, broker.is_open = broker.now.replace(hour=16, minute=30), False
+    monkeypatch.setattr("src.strategies.defensive_carry.execution.time.sleep", lambda seconds: None)
+    for name in ("get_clock", "get_calendar", "get_account_info", "get_portfolio_history", "get_orders",
+                 "get_positions"):
+        real = getattr(broker, name)
+        calls = {"n": 0}
+
+        def flaky(*args, _real=real, _calls=calls, **kwargs):
+            _calls["n"] += 1
+            if _calls["n"] == 1:
+                raise RuntimeError("Alpaca API error 503")
+            return _real(*args, **kwargs)
+
+        monkeypatch.setattr(broker, name, flaky)
+        assert live.run_record(config, output)["problems"] == [], name
+        assert calls["n"] >= 2, name
+        monkeypatch.setattr(broker, name, real)
+
+
+def test_record_gives_up_after_repeated_broker_errors(world, monkeypatch):
+    broker, _, output, config = world
+    monkeypatch.setattr("src.strategies.defensive_carry.execution.time.sleep", lambda seconds: None)
+
+    def down(*args, **kwargs):
+        raise RuntimeError("Alpaca API error 503")
+
+    monkeypatch.setattr(broker, "get_orders", down)
+    with pytest.raises(RuntimeError, match="503"):
+        live.run_record(config, output)
+
+
+def test_a_traded_session_with_a_lost_journal_is_reported_as_exactly_that(world):
+    """Orders in the trade log with no journal means a failed push, not a missing run."""
+    broker, _, output, config = world
+    live.run_trade(config, output)
+    broker.now, broker.is_open = broker.now.replace(hour=16, minute=30), False
+    (output / "runs" / "2026-11-30.json").unlink()
+    problems = live.run_record(config, output)["problems"]
+    assert not any("no trading run was journalled" in p for p in problems)
+    assert any("journal for 2026-11-30 is missing" in p and "was not committed" in p for p in problems)
 
 
 def test_record_before_the_first_session_shows_only_the_baseline(world):
