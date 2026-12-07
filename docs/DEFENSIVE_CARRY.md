@@ -89,11 +89,13 @@ only the reserve would have earned. That figure is 0.10 for 2023 to 2026 and
 in this repository claims one.
 
 The headline Sharpe ratio is computed against a 0% risk-free rate. Measured
-against the Treasury bill rate it is about zero: -0.08 against the 13-week bill
-and -0.01 against the 4-week bill over 2023 to 2026 (US Treasury daily bill
-rates, coupon equivalent, accrued over calendar days), because the reserve
-earns slightly less than bills. On that measure a plain holding of SPY scored
-0.84 over the same period. [`live/STATUS.md`](../live/STATUS.md)
+against the Treasury bill rate it is about zero and slightly negative: about
+-0.1 against the 13-week bill over 2023 to 2026 (-0.07 to -0.10 depending on
+how the daily rate is accrued; US Treasury daily bill rates, coupon
+equivalent) and -0.01 against the 4-week bill, because the reserve earns
+slightly less than bills. On that measure a plain holding of SPY scored about
+0.84 over the same period, and the framework's own Adaptive Rotation strategy
+0.89 to 0.97 (see the comparison below). [`live/STATUS.md`](../live/STATUS.md)
 publishes two figures every day: the Sharpe ratio at 0%, and the Sharpe ratio
 net of the reserve's own return.
 
@@ -267,6 +269,45 @@ How to read this:
   It is kept because its reason is a fact about the venue, not a fitted result.
 - **The sleeve alone is weak.** With cash instead of the reserve the Sharpe
   ratio is 0.4 to 0.7. The reserve is the strategy.
+
+### Against the strategies the framework ships
+
+[`research/comparison/`](../research/comparison/results.md) backtests this
+strategy beside the framework's own Adaptive Rotation v1.2.2 (shipped
+configuration, unmodified, run through the framework's own backtest), a
+momentum portfolio on the framework's TSMOM signal, and four plain references,
+over 2023-01-03 to 2026-11-27 with the same 2 bp cost and one-session execution
+lag. One command reproduces it offline from committed data.
+
+| Strategy | Return a year | Sharpe at 0% | Sharpe above 13-week bills | Max drawdown | 30-session windows up |
+|---|---|---|---|---|---|
+| Defensive Carry | 4.66% | 7.36 | -0.10 | 0.39% | 98.9% |
+| Adaptive Rotation v1.2.2 | 22.62% to 25.05% | 1.12 to 1.20 | 0.89 to 0.97 | 17.87% to 19.42% | 64.5% to 65.0% |
+| TSMOM on sector funds | 4.81% | 0.77 | 0.04 | 9.27% | 66.4% |
+| SPY buy-and-hold | 18.14% | 1.16 | 0.86 | 19.00% | 70.0% |
+| 60/40 SPY/BOXX | 12.73% | 1.35 | 0.85 | 11.51% | 73.5% |
+| BOXX alone | 4.59% | 11.31 | -0.29 | 0.26% | 100.0% |
+
+What it shows, in both directions:
+
+- Over the 951 overlapping 30-session windows, Adaptive Rotation had the higher
+  Sharpe ratio at 0% in 2.2% to 3.3% of them and never the smaller drawdown.
+  SPY and 60/40 had the higher Sharpe in 0.3%.
+- The equity strategies made more money: a higher 30-session return than this
+  strategy in 60% to 68% of windows, and four to five times the annual return.
+- Above the bill rate every equity row scores higher than this strategy.
+- Holding only the reserve scores higher than this strategy on every 0% measure.
+  The sector sleeve costs score on those measures; it is kept small for that
+  reason and it is the only part that makes trading decisions.
+- At a 10 bp cost the rotation's return falls to 16.3% to 18.6% and its Sharpe to
+  0.86 to 0.94; the conclusions above do not change.
+- The framework's machine-learning and reinforcement-learning strategies were
+  not run: their libraries are not part of this repository's environment and the
+  repository holds no daily prices for their stock universe. Nothing here is a
+  claim about them.
+
+The two Adaptive Rotation figures are with and without its stop-loss exits,
+which its own report does not apply.
 
 ## Execution and safety
 

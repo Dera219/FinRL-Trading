@@ -7,6 +7,7 @@
 > | | |
 > |---|---|
 > | Design, reasoning and backtest | [docs/DEFENSIVE_CARRY.md](docs/DEFENSIVE_CARRY.md) |
+> | Comparison with the framework's own strategies | [research/comparison/results.md](research/comparison/results.md) |
 > | Strategy code | [src/strategies/defensive_carry/](src/strategies/defensive_carry/) |
 > | Today's status | [live/STATUS.md](live/STATUS.md) |
 > | Daily equity curve | [live/equity_curve.csv](live/equity_curve.csv), [chart](live/equity_curve.png) |

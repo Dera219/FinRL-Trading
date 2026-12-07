@@ -86,3 +86,11 @@ transient error no longer fails the job; and a session whose orders are in the t
 journal is missing is reported as exactly that, not as "no trading run". The header comment of
 `paper-trade.yml` now says a clock starts the run (the scheduler or the backup clock). The order
 path, the strategy and the configuration were not touched.
+
+On 2026-12-07, research and documentation only: `research/comparison/` adds a reproducible backtest
+of this strategy beside the framework's own Adaptive Rotation v1.2.2, a TSMOM portfolio and four
+plain references, with its data, script and written reading. Its table is summarised in the design
+document, including where this strategy loses (return, and Sharpe above the bill rate). The
+bill-rate Sharpe quoted in the design document is now "about -0.1" (an independent recomputation
+gave -0.10 where -0.08 was printed; the difference is the accrual convention). Nothing under `src/`,
+`tests/`, `live/` or the workflows changed; the configuration fingerprint is still `71b014db16d8`.
