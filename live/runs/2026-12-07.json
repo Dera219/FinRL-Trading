@@ -1,0 +1,96 @@
+{
+  "account_before": {
+    "cash": 249.63,
+    "equity": 99895.6,
+    "positions": {
+      "BOXX": 810.603856,
+      "XLB": 7.099214,
+      "XLE": 4.394544,
+      "XLF": 6.96282,
+      "XLP": 4.222768,
+      "XLRE": 9.187056,
+      "XLU": 9.250325,
+      "XLV": 1.979374,
+      "XLY": 2.529995
+    }
+  },
+  "code_revision": "574c9cd691c78651e4a4d5ee922867f04287755f",
+  "config_fingerprint": "71b014db16d8223d14f7151a56a172229d554491eeb5f957115a3a67925eeaae",
+  "decision": {
+    "as_of": "2026-12-04",
+    "blocked": [],
+    "drawdown": 0.0,
+    "drawdown_level": "normal",
+    "eligible": {
+      "XLB": true,
+      "XLC": false,
+      "XLE": true,
+      "XLF": true,
+      "XLI": false,
+      "XLK": false,
+      "XLP": true,
+      "XLRE": true,
+      "XLU": true,
+      "XLV": true,
+      "XLY": true
+    },
+    "estimated_vol": 0.143158,
+    "sleeve_fraction": 0.034926,
+    "sleeve_weights": {
+      "XLB": 0.122973,
+      "XLC": 0.0,
+      "XLE": 0.092321,
+      "XLF": 0.133557,
+      "XLI": 0.0,
+      "XLK": 0.0,
+      "XLP": 0.128055,
+      "XLRE": 0.146461,
+      "XLU": 0.152068,
+      "XLV": 0.121685,
+      "XLY": 0.10288
+    },
+    "vol_fraction": 0.034926,
+    "weights": {
+      "BOXX": 0.963074,
+      "XLB": 0.004295,
+      "XLC": 0.0,
+      "XLE": 0.003224,
+      "XLF": 0.004665,
+      "XLI": 0.0,
+      "XLK": 0.0,
+      "XLP": 0.004473,
+      "XLRE": 0.005115,
+      "XLU": 0.005311,
+      "XLV": 0.00425,
+      "XLY": 0.003593
+    }
+  },
+  "dry_run": false,
+  "message": "every position is inside its band",
+  "plan": [],
+  "prices": {
+    "BOXX": 119.33,
+    "XLB": 51.96,
+    "XLE": 63.14,
+    "XLF": 56.6,
+    "XLP": 92.91,
+    "XLRE": 44.595,
+    "XLU": 44.24,
+    "XLV": 185.39,
+    "XLY": 117.67
+  },
+  "run_at": "2026-12-07T15:20:56Z",
+  "seed": 20261130,
+  "session": "2026-12-07",
+  "started_by": {
+    "actor": "Dera219",
+    "event": "workflow_dispatch",
+    "origin": "backup-timer",
+    "run_attempt": "1",
+    "run_id": "47852841778",
+    "workflow": "paper-trade"
+  },
+  "status": "no_trade_needed",
+  "strategy": "defensive_carry",
+  "version": "1.0.0"
+}

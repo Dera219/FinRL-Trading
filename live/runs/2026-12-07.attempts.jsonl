@@ -1,0 +1,1 @@
+{"code_revision": "574c9cd691c78651e4a4d5ee922867f04287755f", "message": "every position is inside its band", "run_at": "2026-12-07T15:20:56Z", "started_by": {"actor": "Dera219", "event": "workflow_dispatch", "origin": "backup-timer", "run_attempt": "1", "run_id": "47852841778", "workflow": "paper-trade"}, "status": "no_trade_needed"}
