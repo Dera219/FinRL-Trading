@@ -4,14 +4,14 @@ Session 5 of 30. Strategy `defensive_carry` v1.0.0, config `71b014db16d8`.
 
 | | |
 |---|---|
-| Equity | $99,881.34 (provisional) |
-| Day | -0.012% |
-| Since start | +0.017% (from $99,864.61) |
-| Drawdown now / max | 0.012% / 0.026% |
-| Sharpe (0% risk-free) | 2.32 |
-| Sharpe (net of the reserve's yield) | -3.41 |
-| Sortino | 4.12 |
-| Annualised volatility | 0.36% |
+| Equity | $99,887.55 (provisional) |
+| Day | -0.006% |
+| Since start | +0.023% (from $99,864.61) |
+| Drawdown now / max | 0.006% / 0.026% |
+| Sharpe (0% risk-free) | 3.32 |
+| Sharpe (net of the reserve's yield) | -2.47 |
+| Sortino | 6.07 |
+| Annualised volatility | 0.35% |
 | Days up | 60% |
 
 ## Problems
@@ -27,15 +27,15 @@ Sleeve 3.49% of equity, sleeve volatility estimate 14.3%, drawdown governor norm
 
 | Symbol | Quantity | Value | Weight |
 |---|---:|---:|---:|
-| BOXX | 810.6039 | $96,730.17 | 96.85% |
-| XLU | 9.2503 | $408.86 | 0.41% |
+| BOXX | 810.6039 | $96,737.46 | 96.85% |
+| XLU | 9.2503 | $408.40 | 0.41% |
 | XLRE | 9.1871 | $405.98 | 0.41% |
-| XLF | 6.9628 | $391.80 | 0.39% |
-| XLP | 4.2228 | $390.14 | 0.39% |
-| XLB | 7.0992 | $367.38 | 0.37% |
-| XLV | 1.9794 | $366.03 | 0.37% |
-| XLY | 2.5300 | $296.34 | 0.30% |
-| XLE | 4.3945 | $275.01 | 0.28% |
+| XLF | 6.9628 | $390.98 | 0.39% |
+| XLP | 4.2228 | $389.97 | 0.39% |
+| XLB | 7.0992 | $367.17 | 0.37% |
+| XLV | 1.9794 | $366.66 | 0.37% |
+| XLY | 2.5300 | $296.64 | 0.30% |
+| XLE | 4.3945 | $274.66 | 0.27% |
 
 ## Orders on 2026-12-07
 
