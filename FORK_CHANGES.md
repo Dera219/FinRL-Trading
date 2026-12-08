@@ -94,3 +94,7 @@ document, including where this strategy loses (return, and Sharpe above the bill
 bill-rate Sharpe quoted in the design document is now "about -0.1" (an independent recomputation
 gave -0.10 where -0.08 was printed; the difference is the accrual convention). Nothing under `src/`,
 `tests/`, `live/` or the workflows changed; the configuration fingerprint is still `71b014db16d8`.
+
+Also on 2026-12-07, documentation only: `docs/JUDGES_GUIDE.md` matches each line of the challenge
+page to the file that shows it, gives a ten-minute browser check, and describes each source file in
+plain language. No code, test, workflow, setting or record changed.
