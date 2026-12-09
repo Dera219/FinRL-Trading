@@ -188,6 +188,9 @@ here are choices, listed under Assumptions.
 
 ## Reproduce
 
+    # once, on top of requirements-lock.txt: the framework's TSMOM signal needs a market calendar
+    pip install -r research/comparison/requirements.txt
+
     # from the repository root, from the cached data and the cached rotation run (offline)
     python research/comparison/compare.py
 

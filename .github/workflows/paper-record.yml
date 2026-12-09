@@ -50,9 +50,16 @@ jobs:
         run: |
           .github/scripts/commit-live.sh "paper: records $(TZ=America/New_York date +%F)"
 
-      - name: Post the status to the log issue (first run of the evening only)
-        if: github.event.schedule == '30 21 * * 1-5' || github.event_name == 'workflow_dispatch'
+      - name: Post the status to the log issue (once per session)
         run: |
+          # Post only when this run reports a session the previous report did not cover,
+          # so later runs for the same session (evening, overnight, late) stay silent.
+          before=$(python -c "import json,sys; print(json.load(open(sys.argv[1])).get('as_of',''))" "$RUNNER_TEMP/metrics-before.json" 2>/dev/null || true)
+          after=$(python -c "import json; print(json.load(open('live/metrics.json'))['as_of'])")
+          if [ "$before" = "$after" ]; then
+            echo "Session $after was already posted; not posting again."
+            exit 0
+          fi
           number=$(gh issue list --state open --search "in:title \"Daily status log\"" --json number --jq '.[0].number // empty')
           if [ -z "$number" ]; then
             number=$(gh issue create --title "Daily status log" \

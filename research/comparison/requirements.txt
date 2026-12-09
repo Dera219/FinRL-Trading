@@ -1,0 +1,4 @@
+# Extra packages the comparison needs on top of requirements-lock.txt.
+# The framework's TSMOM signal (src/strategies/base_signal.py) imports pandas_market_calendars.
+pandas-market-calendars==5.7.0
+exchange-calendars==4.13.3

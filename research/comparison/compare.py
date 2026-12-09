@@ -1,5 +1,8 @@
 """Defensive Carry against the strategies FinRL-Trading ships, on one window.
 
+    # once, on top of requirements-lock.txt (the framework's TSMOM signal needs a market calendar)
+    pip install -r research/comparison/requirements.txt
+
     # from the repository root, offline, from the committed cache in ./data
     python research/comparison/compare.py
 

@@ -1,0 +1,358 @@
+
+============================================================
+Running Backtest
+Config: src/strategies/AdaptiveRotationConf_v1.2.2.yaml
+Period: 2022-12-30 to 2026-11-27
+Rebalance: W-FRI
+Daily Fast Track: Enabled
+============================================================
+
+1. Loading and preprocessing data...
+[DataPreprocessor] Loading 31 symbols from data/ar_daily
+[DataPreprocessor] Loaded daily data for 31 symbols
+[DataPreprocessor] Week-end dates: 518 weeks
+[DataPreprocessor] Aggregated to weekly for 31 symbols
+[DataPreprocessor] Aligned to 518 common dates
+[DataPreprocessor] Date range: 2017-01-06 00:00:00 to 2026-12-04 00:00:00
+2. Initializing strategy engine...
+
+3. Running backtest with Daily Monitoring:
+   - Weekly rebalance points: 205
+   - Daily monitoring: 981 days
+   - Daily checks: Fast Risk-Off + Stop-Loss
+   [STOP-LOSS TRIGGERED] 2023-01-17: GS
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: GS
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 11/981 days scanned, 3 weekly rebalances, 0 fast track adj, 1 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2023-01-19: HD, DE
+   [STOP-LOSS ADJUSTMENT] Exited 2 positions: HD, DE
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 13/981 days scanned, 3 weekly rebalances, 0 fast track adj, 2 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2023-01-30: TSLA, NVDA
+   [STOP-LOSS ADJUSTMENT] Exited 2 positions: TSLA, NVDA
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 20/981 days scanned, 5 weekly rebalances, 0 fast track adj, 3 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2023-02-02: COP, CVX
+   [STOP-LOSS ADJUSTMENT] Exited 2 positions: COP, CVX
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 23/981 days scanned, 5 weekly rebalances, 0 fast track adj, 4 stop-loss adj
+   [FAST TRACK TRIGGERED] 2023-02-21: Price=True, Vol=False
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 35/981 days scanned, 8 weekly rebalances, 1 fast track adj, 4 stop-loss adj
+   [FAST TRACK TRIGGERED] 2023-03-09: Price=True, Vol=False
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 47/981 days scanned, 10 weekly rebalances, 2 fast track adj, 4 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2023-04-03: TSLA
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: TSLA
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 64/981 days scanned, 14 weekly rebalances, 2 fast track adj, 5 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2023-04-12: AMZN
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: AMZN
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 70/981 days scanned, 14 weekly rebalances, 2 fast track adj, 6 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2023-04-26: NEE
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: NEE
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 80/981 days scanned, 16 weekly rebalances, 2 fast track adj, 7 stop-loss adj
+   Progress: 100/981 days scanned, 20 weekly rebalances, 2 fast track adj, 7 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2023-08-16: TSLA
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: TSLA
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 157/981 days scanned, 32 weekly rebalances, 2 fast track adj, 8 stop-loss adj
+   [FAST TRACK TRIGGERED] 2023-08-17: Price=True, Vol=False
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 158/981 days scanned, 32 weekly rebalances, 3 fast track adj, 8 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2023-09-07: AAPL
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: AAPL
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 172/981 days scanned, 35 weekly rebalances, 3 fast track adj, 9 stop-loss adj
+   [FAST TRACK TRIGGERED] 2023-09-21: Price=True, Vol=False
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 182/981 days scanned, 37 weekly rebalances, 4 fast track adj, 9 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2023-10-03: GS
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: GS
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 190/981 days scanned, 39 weekly rebalances, 4 fast track adj, 10 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2023-10-04: COP, XOM
+   [STOP-LOSS ADJUSTMENT] Exited 2 positions: COP, XOM
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 191/981 days scanned, 39 weekly rebalances, 4 fast track adj, 11 stop-loss adj
+   Progress: 200/981 days scanned, 41 weekly rebalances, 4 fast track adj, 11 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2023-10-24: CVX
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: CVX
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 205/981 days scanned, 42 weekly rebalances, 4 fast track adj, 12 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2023-10-25: GOOGL
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: GOOGL
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 206/981 days scanned, 42 weekly rebalances, 4 fast track adj, 13 stop-loss adj
+   [FAST TRACK TRIGGERED] 2023-10-26: Price=True, Vol=False
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 207/981 days scanned, 42 weekly rebalances, 5 fast track adj, 13 stop-loss adj
+   [FAST TRACK TRIGGERED] 2024-01-03: Price=True, Vol=False
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 253/981 days scanned, 52 weekly rebalances, 6 fast track adj, 13 stop-loss adj
+   Progress: 300/981 days scanned, 62 weekly rebalances, 6 fast track adj, 13 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2024-04-02: NVDA
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: NVDA
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 314/981 days scanned, 64 weekly rebalances, 6 fast track adj, 14 stop-loss adj
+   [FAST TRACK TRIGGERED] 2024-04-16: Price=True, Vol=False
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 324/981 days scanned, 66 weekly rebalances, 7 fast track adj, 14 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2024-04-18: AAPL
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: AAPL
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 326/981 days scanned, 66 weekly rebalances, 7 fast track adj, 15 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2024-05-02: COP
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: COP
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 336/981 days scanned, 68 weekly rebalances, 7 fast track adj, 16 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2024-05-22: FCX
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: FCX
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 350/981 days scanned, 71 weekly rebalances, 7 fast track adj, 17 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2024-07-11: META
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: META
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 383/981 days scanned, 78 weekly rebalances, 7 fast track adj, 18 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2024-07-17: NVDA
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: NVDA
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 387/981 days scanned, 79 weekly rebalances, 7 fast track adj, 19 stop-loss adj
+   [FAST TRACK TRIGGERED] 2024-07-18: Price=True, Vol=False
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 388/981 days scanned, 79 weekly rebalances, 8 fast track adj, 19 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2024-07-25: GOOGL
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: GOOGL
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 393/981 days scanned, 80 weekly rebalances, 8 fast track adj, 20 stop-loss adj
+   [FAST TRACK TRIGGERED] 2024-08-05: Price=True, Vol=True
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 400/981 days scanned, 82 weekly rebalances, 9 fast track adj, 20 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2024-08-06: AAPL, GOOGL
+   [STOP-LOSS ADJUSTMENT] Exited 2 positions: AAPL, GOOGL
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 401/981 days scanned, 82 weekly rebalances, 9 fast track adj, 21 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2024-09-04: CAT
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: CAT
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 421/981 days scanned, 86 weekly rebalances, 9 fast track adj, 22 stop-loss adj
+   [FAST TRACK TRIGGERED] 2024-09-05: Price=True, Vol=False
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 422/981 days scanned, 86 weekly rebalances, 10 fast track adj, 22 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2024-10-24: UNP
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: UNP
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 457/981 days scanned, 93 weekly rebalances, 10 fast track adj, 23 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2024-10-31: TSLA, MSFT, NVDA
+   [STOP-LOSS ADJUSTMENT] Exited 3 positions: TSLA, MSFT, NVDA
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 462/981 days scanned, 94 weekly rebalances, 10 fast track adj, 24 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2024-11-14: TSLA
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: TSLA
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 472/981 days scanned, 96 weekly rebalances, 10 fast track adj, 25 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2024-12-10: NVDA
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: NVDA
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 489/981 days scanned, 100 weekly rebalances, 10 fast track adj, 26 stop-loss adj
+   [FAST TRACK TRIGGERED] 2024-12-19: Price=True, Vol=False
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 496/981 days scanned, 101 weekly rebalances, 11 fast track adj, 26 stop-loss adj
+   Progress: 500/981 days scanned, 102 weekly rebalances, 11 fast track adj, 26 stop-loss adj
+   [FAST TRACK TRIGGERED] 2024-12-31: Price=True, Vol=False
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 503/981 days scanned, 103 weekly rebalances, 12 fast track adj, 26 stop-loss adj
+   [FAST TRACK TRIGGERED] 2025-01-27: Price=True, Vol=False
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 519/981 days scanned, 107 weekly rebalances, 13 fast track adj, 26 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2025-01-28: NVDA
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: NVDA
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 520/981 days scanned, 107 weekly rebalances, 13 fast track adj, 27 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2025-01-30: MSFT, CAT
+   [STOP-LOSS ADJUSTMENT] Exited 2 positions: MSFT, CAT
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 522/981 days scanned, 107 weekly rebalances, 13 fast track adj, 28 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2025-02-05: GOOGL
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: GOOGL
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 526/981 days scanned, 108 weekly rebalances, 13 fast track adj, 29 stop-loss adj
+   [FAST TRACK TRIGGERED] 2025-02-24: Price=True, Vol=False
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 538/981 days scanned, 111 weekly rebalances, 14 fast track adj, 29 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2025-03-04: AXP, CAT
+   [STOP-LOSS ADJUSTMENT] Exited 2 positions: AXP, CAT
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 544/981 days scanned, 112 weekly rebalances, 14 fast track adj, 30 stop-loss adj
+   [FAST TRACK TRIGGERED] 2025-03-10: Price=True, Vol=False
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 548/981 days scanned, 113 weekly rebalances, 15 fast track adj, 30 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2025-03-12: DE
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: DE
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 550/981 days scanned, 113 weekly rebalances, 15 fast track adj, 31 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2025-03-13: UNP
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: UNP
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 551/981 days scanned, 113 weekly rebalances, 15 fast track adj, 32 stop-loss adj
+   [FAST TRACK TRIGGERED] 2025-03-31: Price=True, Vol=False
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 563/981 days scanned, 116 weekly rebalances, 16 fast track adj, 32 stop-loss adj
+   [FAST TRACK TRIGGERED] 2025-04-16: Price=False, Vol=True
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 575/981 days scanned, 118 weekly rebalances, 17 fast track adj, 32 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2025-04-17: UNH
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: UNH
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 576/981 days scanned, 118 weekly rebalances, 17 fast track adj, 33 stop-loss adj
+   Progress: 600/981 days scanned, 122 weekly rebalances, 17 fast track adj, 33 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2025-07-24: TSLA
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: TSLA
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 642/981 days scanned, 130 weekly rebalances, 17 fast track adj, 34 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2025-09-10: AAPL
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: AAPL
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 675/981 days scanned, 137 weekly rebalances, 17 fast track adj, 35 stop-loss adj
+   Progress: 700/981 days scanned, 142 weekly rebalances, 17 fast track adj, 35 stop-loss adj
+   [FAST TRACK TRIGGERED] 2025-10-16: Price=False, Vol=True
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 701/981 days scanned, 142 weekly rebalances, 18 fast track adj, 35 stop-loss adj
+   [FAST TRACK TRIGGERED] 2025-11-06: Price=True, Vol=False
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 716/981 days scanned, 145 weekly rebalances, 19 fast track adj, 35 stop-loss adj
+   [FAST TRACK TRIGGERED] 2025-11-18: Price=False, Vol=True
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 724/981 days scanned, 147 weekly rebalances, 20 fast track adj, 35 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2025-11-20: MSFT, NVDA
+   [STOP-LOSS ADJUSTMENT] Exited 2 positions: MSFT, NVDA
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 726/981 days scanned, 147 weekly rebalances, 20 fast track adj, 36 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2025-12-29: SLV
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: SLV
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 751/981 days scanned, 153 weekly rebalances, 20 fast track adj, 37 stop-loss adj
+   [FAST TRACK TRIGGERED] 2026-02-05: Price=True, Vol=False
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 777/981 days scanned, 158 weekly rebalances, 21 fast track adj, 37 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2026-02-23: AXP
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: AXP
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 788/981 days scanned, 161 weekly rebalances, 21 fast track adj, 38 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2026-02-25: DE
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: DE
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 790/981 days scanned, 161 weekly rebalances, 21 fast track adj, 39 stop-loss adj
+   [FAST TRACK TRIGGERED] 2026-03-03: Price=False, Vol=True
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 794/981 days scanned, 162 weekly rebalances, 22 fast track adj, 39 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2026-03-05: FCX, HD
+   [STOP-LOSS ADJUSTMENT] Exited 2 positions: FCX, HD
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 796/981 days scanned, 162 weekly rebalances, 22 fast track adj, 40 stop-loss adj
+   Progress: 800/981 days scanned, 163 weekly rebalances, 22 fast track adj, 40 stop-loss adj
+   [FAST TRACK TRIGGERED] 2026-03-18: Price=False, Vol=True
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 805/981 days scanned, 164 weekly rebalances, 23 fast track adj, 40 stop-loss adj
+   [FAST TRACK TRIGGERED] 2026-03-30: Price=True, Vol=False
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 813/981 days scanned, 166 weekly rebalances, 24 fast track adj, 40 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2026-04-21: SLV
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: SLV
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 828/981 days scanned, 168 weekly rebalances, 24 fast track adj, 41 stop-loss adj
+   [FAST TRACK TRIGGERED] 2026-06-08: Price=True, Vol=False
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 861/981 days scanned, 175 weekly rebalances, 25 fast track adj, 41 stop-loss adj
+   [FAST TRACK TRIGGERED] 2026-06-24: Price=True, Vol=False
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 872/981 days scanned, 176 weekly rebalances, 26 fast track adj, 41 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2026-07-16: CAT
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: CAT
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 887/981 days scanned, 178 weekly rebalances, 26 fast track adj, 42 stop-loss adj
+   [FAST TRACK TRIGGERED] 2026-07-20: Price=True, Vol=False
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 889/981 days scanned, 179 weekly rebalances, 27 fast track adj, 42 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2026-07-28: CAT
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: CAT
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 895/981 days scanned, 180 weekly rebalances, 27 fast track adj, 43 stop-loss adj
+   Progress: 900/981 days scanned, 181 weekly rebalances, 27 fast track adj, 43 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2026-08-27: XOM
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: XOM
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 917/981 days scanned, 184 weekly rebalances, 27 fast track adj, 44 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2026-09-10: NVDA
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: NVDA
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 926/981 days scanned, 186 weekly rebalances, 27 fast track adj, 45 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2026-10-15: TSLA
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: TSLA
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 951/981 days scanned, 191 weekly rebalances, 27 fast track adj, 46 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2026-10-22: META
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: META
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 956/981 days scanned, 192 weekly rebalances, 27 fast track adj, 47 stop-loss adj
+   [FAST TRACK TRIGGERED] 2026-11-02: Price=True, Vol=False
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 963/981 days scanned, 194 weekly rebalances, 28 fast track adj, 47 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2026-11-05: TSLA, NVDA, FCX
+   [STOP-LOSS ADJUSTMENT] Exited 3 positions: TSLA, NVDA, FCX
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 966/981 days scanned, 194 weekly rebalances, 28 fast track adj, 48 stop-loss adj
+   [FAST TRACK TRIGGERED] 2026-11-16: Price=True, Vol=True
+   [FAST TRACK ADJUSTMENT] Would reduce exposure to 50.0% (event logged)
+   Progress: 973/981 days scanned, 196 weekly rebalances, 29 fast track adj, 48 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2026-11-18: UNH
+   [STOP-LOSS ADJUSTMENT] Exited 1 positions: UNH
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 975/981 days scanned, 196 weekly rebalances, 29 fast track adj, 49 stop-loss adj
+   [STOP-LOSS TRIGGERED] 2026-11-19: JNJ, META
+   [STOP-LOSS ADJUSTMENT] Exited 2 positions: JNJ, META
+      Cooldown activated: 20 days (blocks re-entry)
+   Progress: 976/981 days scanned, 196 weekly rebalances, 29 fast track adj, 50 stop-loss adj
+
+============================================================
+Backtest Summary
+============================================================
+
+Decision Points (Daily Monitoring Enabled):
+  Days monitored: 981
+  Weekly rebalances: 198 (Full strategy execution)
+
+Daily Risk Adjustments (No Rebalance):
+  Fast Track adjustments: 29 (Reduce exposure)
+  Stop-Loss exits: 50 (Clear positions)
+
+Average invested: 96.12%
+Average # of assets: 4.8
+
+Regime Distribution:
+  fast_risk_off  :   23 (11.6%)
+  neutral        :   14 (7.1%)
+  risk_off       :    3 (1.5%)
+  risk_on        :  158 (79.8%)
+
+Backtest summary saved to: src/strategies/output/weights/adaptive_rotation/backtest_2022-12-30_to_2026-11-27.csv
+Detailed portfolio weights saved to: src/strategies/output/weights/adaptive_rotation/ars_portfolio_weights_2022-12-30_to_2026-11-27.csv
+Audit logs saved to: src/strategies/output/audit/adaptive_rotation
+
+============================================================
+Performance Analysis
+============================================================
+
+Metric                        Strategy        SPY        QQQ
+--------------------------------------------------------------
+Cumulative Return                2.41x      1.90x      2.44x
+Annualized Return               25.24%     17.91%     25.69%
+Annualized Volatility           20.41%     15.23%     20.60%
+Sharpe Ratio                      1.24       1.18       1.25
+Max Drawdown                   -20.11%    -17.13%    -21.46%
+Calmar Ratio                      1.25
+Win Rate                        60.41%
+
+Equity curve saved to: src/strategies/output/weights/adaptive_rotation/backtest_2022-12-30_to_2026-11-27.png

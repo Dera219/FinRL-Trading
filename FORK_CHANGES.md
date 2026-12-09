@@ -122,3 +122,12 @@ Also on 2026-12-09, found by a review of the dates still ahead:
 - The `paper-record.yml` comment now says when the broker publishes its daily point (overnight).
 
 Two tests added (225). The configuration fingerprint is still `71b014db16d8`.
+
+Also on 2026-12-09, found by installing the public repository from scratch as a reader would:
+`requirements-lock.txt` and `requirements.txt` both install cleanly and all 225 tests pass, but the
+comparison in `research/comparison/` did not run. It needs one library the strategy itself does not
+(the framework's TSMOM signal imports `pandas_market_calendars`), now listed in
+`research/comparison/requirements.txt`, and the framework runner's log, which the repository's
+`*.log` rule had kept out; it is now committed. With both, a fresh clone reproduces `results.md`
+exactly. The daily status is now posted to the log issue once per session instead of after every
+evening run. No strategy code, setting or record changed.
