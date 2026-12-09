@@ -81,6 +81,6 @@ def test_the_record_job_saves_everything_before_it_can_fail_on_a_problem():
     steps = [step.get("name", step.get("run", step.get("uses", ""))) for step in document["jobs"]["record"]["steps"]]
     order = [steps.index(name) for name in (
         "Keep the report as it stood before this run", "Record", "Commit the records",
-        "Post the status to the log issue (first run of the evening only)", "Fail if the report lists a new problem",
+        "Post the status to the log issue (once per session)", "Fail if the report lists a new problem",
     )]
     assert order == sorted(order) and order[-1] == len(steps) - 1
