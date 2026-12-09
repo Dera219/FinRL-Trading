@@ -129,6 +129,12 @@ class FakeData:
         return {s: list(self.ex_dates.get(s, [])) for s in symbols}
 
 
+@pytest.fixture(autouse=True)
+def no_published_ex_dates(monkeypatch):
+    """Tests choose their own ex-dates; the committed issuer schedule is tested on its own."""
+    monkeypatch.setattr(live, "load_published", dict)
+
+
 @pytest.fixture
 def world(config, monkeypatch, tmp_path):
     """A broker at 10:05 on the first session, a fresh data feed, and an output directory."""
@@ -290,6 +296,29 @@ def test_ex_dividend_date_keeps_the_name_out(world):
     journal = live.run_trade(config, output)
     assert journal["status"] == "traded"
     assert held in journal["decision"]["blocked"] and broker.positions.get(held, 0.0) == 0.0
+
+
+def test_a_published_ex_date_keeps_the_name_out_before_the_feed_lists_it(world, monkeypatch):
+    broker, data, output, config = world
+    base = live.run_trade(config, output, dry_run=True)
+    held = next(o["symbol"] for o in base["plan"] if o["symbol"] in SLEEVE)
+    data.ex_dates = {}                                                             # not declared yet
+    monkeypatch.setattr(live, "load_published", lambda: {held: [date(2026, 12, 1)]})
+    journal = live.run_trade(config, output)
+    assert journal["status"] == "traded"
+    assert held in journal["decision"]["blocked"] and broker.positions.get(held, 0.0) == 0.0
+    assert journal["published_ex_dates_used"] == {held: ["2026-12-01"]}
+
+
+def test_the_feed_wins_when_it_lists_the_distribution_on_another_day(world, monkeypatch):
+    broker, data, output, config = world
+    base = live.run_trade(config, output, dry_run=True)
+    held = next(o["symbol"] for o in base["plan"] if o["symbol"] in SLEEVE)
+    data.ex_dates = {held: [date(2026, 12, 4)]}                                    # the issuer moved it
+    monkeypatch.setattr(live, "load_published", lambda: {held: [date(2026, 12, 1)]})
+    journal = live.run_trade(config, output)
+    assert held not in journal["decision"]["blocked"] and broker.positions.get(held, 0.0) > 0.0
+    assert "published_ex_dates_used" not in journal
 
 
 def test_nothing_written_contains_credentials_or_the_account_number(world, monkeypatch):

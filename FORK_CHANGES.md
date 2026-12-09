@@ -137,3 +137,22 @@ market trade data (dollar volume, trade count, VWAP) improves the strategy. The
 pass bar was committed with the study and written before any result was seen.
 No filter passed; each did no better than a plain smaller sleeve of the same
 size. Research only: no strategy code, setting or record changed.
+
+2026-12-10: the ex-dividend step-aside now also reads the fund issuer's
+published ex-dates. State Street's 2026 distribution calendar lists all eleven
+sector funds going ex on 2026-12-21. The broker's feed lists a distribution only
+once it is declared (on 2026-12-09, DIA, ex on 12-18 on the same calendar, was
+not yet listed), and the declaration can come after the morning run on Friday
+12-18 that must step aside for Monday. Holding through the ex-date on a paper
+account, which credits no dividend, would cost about $17 on the 12-09 holdings,
+about as much as the whole gain so far. The dates are in
+`src/strategies/defensive_carry/published_ex_dates.json` with their source;
+`published_dividends.py` adds them to the feed's dates, and where the feed lists
+a distribution within ten days of a published date the feed's date is used. The
+journal records any published date that was used (`published_ex_dates_used`).
+This brings the live run in line with the backtest, which already assumed the
+ex-date is known a session ahead. No setting changed (fingerprint still
+`71b014db16d8`); the order path is unchanged. A dry run against the account on
+2026-12-09 planned no orders; replayed with the real feed, the 12-18 decision
+steps aside from all eleven funds for 12-21 and the 12-21 decision buys them
+back. Six tests added (231).

@@ -173,9 +173,15 @@ dividend. A live account receives the dividend a few days later. A paper
 account does not, so on this venue the drop is a pure loss. The strategy sells
 the name on the morning before the ex-date and buys it back the next morning.
 This removes an artefact of the simulation; it is not a claim about dividends
-in live trading, where it would be pointless. It depends on the ex-date being
-published a session ahead, and the backtest ablation shows what is lost if it
-is not.
+in live trading, where it would be pointless. It depends on knowing the
+ex-date a session ahead, and the backtest ablation shows what is lost if it is
+not. The broker's feed lists a distribution only once it is declared, which can
+be after the morning run of the session before, so since 2026-12-10 the run
+also reads the issuer's published schedule
+([`published_ex_dates.json`](../src/strategies/defensive_carry/published_ex_dates.json),
+from State Street's 2026 distribution calendar) and steps aside if either
+source lists the date. When the feed lists a distribution near a published
+date, the feed's date is used.
 
 ## Backtest
 
@@ -435,7 +441,7 @@ because the paper account had been used for earlier experiments.
   input.
 - The parameters live in one file. Their SHA-256 fingerprint is written into
   every run journal, so a silent parameter change would be visible.
-- `pytest` runs 225 tests and needs no keys and no network: invariants on
+- `pytest` runs 231 tests and needs no keys and no network: invariants on
   random markets, no-lookahead tests for the strategy and for the backtest,
   hand-computed metrics, a fake broker for order handling, end-to-end runs of
   both scheduled jobs, and the script that produces the tables above.

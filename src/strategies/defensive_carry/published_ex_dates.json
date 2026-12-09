@@ -1,0 +1,16 @@
+{
+  "_source": "State Street, SPDR Dividend Distribution Schedule, Calendar Year 2026: https://www.ssga.com/library-content/products/fund-data/etfs/us/distribution/SPDR_Dividend_Distribution_Schedule.pdf (read 2026-12-09). Regular December distributions only; the 'potential excise distribution' of 2026-12-31 is not listed because it may not be paid, and the broker's feed reports it if it is declared.",
+  "ex_dates": {
+    "XLB": ["2026-12-21"],
+    "XLC": ["2026-12-21"],
+    "XLE": ["2026-12-21"],
+    "XLF": ["2026-12-21"],
+    "XLI": ["2026-12-21"],
+    "XLK": ["2026-12-21"],
+    "XLP": ["2026-12-21"],
+    "XLRE": ["2026-12-21"],
+    "XLU": ["2026-12-21"],
+    "XLV": ["2026-12-21"],
+    "XLY": ["2026-12-21"]
+  }
+}

@@ -66,6 +66,7 @@ from .journal import (
     write_trade_log,
 )
 from .market_data import AlpacaDataClient, DataError, assert_fresh_and_complete, load_adjusted_closes
+from .published_dividends import load_published, merge_ex_dates
 from .strategy import DefensiveCarryStrategy
 
 logger = logging.getLogger("defensive_carry.live")
@@ -303,7 +304,11 @@ def _trade_session(
     symbols = list(config.all_symbols)
     closes = load_adjusted_closes(data_client, symbols, previous, config.history_sessions, config.sleeve_symbols)
     assert_fresh_and_complete(closes, config.sleeve_symbols, previous, config.min_history)
-    ex_dates = data_client.fetch_ex_dividend_dates(symbols, today - timedelta(days=5), today + timedelta(days=20))
+    window_start, window_end = today - timedelta(days=5), today + timedelta(days=20)
+    feed_ex_dates = data_client.fetch_ex_dividend_dates(symbols, window_start, window_end)
+    ex_dates, published_added = merge_ex_dates(feed_ex_dates, load_published(), symbols, window_start, window_end)
+    if published_added:
+        journal["published_ex_dates_used"] = {s: [d.isoformat() for d in v] for s, v in published_added.items()}
 
     account = with_retries(lambda: read_account(manager))
     assert_account_is_manageable(account, config)
