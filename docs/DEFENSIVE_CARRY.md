@@ -407,7 +407,7 @@ the account.
 | `equity_curve.csv` | Closing equity, daily return and drawdown per session |
 | `trades.csv` | Every order: time, symbol, side, quantity, fill price, status, ids |
 | `runs/<date>.json` | The decision journal: signals, weights, plan, fills, config fingerprint, code revision, how the run was started |
-| `runs/<date>.attempts.jsonl` | One line per start of the trading job that day |
+| `runs/<date>.attempts.jsonl` | One line per start of the trading job that day while the market was open |
 | `metrics.json`, `STATUS.md` | Sharpe, Sortino, volatility, drawdown, stability, and any problems found |
 | `equity_curve.png` | The chart |
 
@@ -426,7 +426,7 @@ because the paper account had been used for earlier experiments.
   input.
 - The parameters live in one file. Their SHA-256 fingerprint is written into
   every run journal, so a silent parameter change would be visible.
-- `pytest` runs 223 tests and needs no keys and no network: invariants on
+- `pytest` runs 225 tests and needs no keys and no network: invariants on
   random markets, no-lookahead tests for the strategy and for the backtest,
   hand-computed metrics, a fake broker for order handling, end-to-end runs of
   both scheduled jobs, and the script that produces the tables above.

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Optional
 from zoneinfo import ZoneInfo
 
@@ -67,8 +67,17 @@ class FakeBroker:
         ]
 
     def get_portfolio_history(self, **kwargs):
-        stamps = [int(datetime.fromisoformat(d).replace(hour=20, tzinfo=NY).timestamp()) for d in self.history]
-        return {"timestamp": stamps, "equity": list(self.history.values())}
+        # As the broker does: with a start and no end, one month from the start and nothing after it.
+        start = datetime.fromisoformat(kwargs["start"].replace("Z", "+00:00")) if kwargs.get("start") else None
+        end = datetime.fromisoformat(kwargs["end"].replace("Z", "+00:00")) if kwargs.get("end") else None
+        if start is not None and end is None:
+            end = start + timedelta(days=30)
+        points = {
+            d: e for d, e in self.history.items()
+            if end is None or datetime.fromisoformat(d).replace(hour=16, tzinfo=NY) <= end
+        }
+        stamps = [int(datetime.fromisoformat(d).replace(hour=20, tzinfo=NY).timestamp()) for d in points]
+        return {"timestamp": stamps, "equity": list(points.values())}
 
     def get_latest_price(self, symbol):
         return self.prices.get(symbol)
@@ -346,6 +355,30 @@ def test_provisional_equity_covers_only_the_hours_the_account_shows_the_last_clo
     ctx = {"today": date(2026, 12, 12), "is_open": False, "closed_for_day": False}
     assert live.provisional_equity(ctx, [s1, s2], 5.0) == {s2: 5.0}               # weekend
     assert live.provisional_equity(ctx, [], 5.0) == {}
+
+
+def test_record_reads_the_history_up_to_now_not_a_month_from_its_start(world):
+    """Without an explicit end the broker stops one month after the start (about 12-20 for this run)."""
+    broker, _, output, config = world
+    live.run_trade(config, output)
+    calls = []
+    original = broker.get_portfolio_history
+    broker.get_portfolio_history = lambda **kw: calls.append(kw) or original(**kw)
+    broker.now, broker.is_open = datetime(2026, 12, 1, 1, 0, tzinfo=NY), False
+    live.run_record(config, output)
+    assert calls and all(kw.get("end") for kw in calls)
+    assert calls[-1]["end"] == "2026-12-01T06:00:00Z"                                # the broker clock, in UTC
+
+
+def test_halt_on_a_closed_day_writes_no_journal(world):
+    broker, _, output, config = world
+    (output / "HALT").parent.mkdir(parents=True, exist_ok=True)
+    (output / "HALT").write_text("stop")
+    broker.now, broker.is_open = datetime(2026, 12, 5, 10, 20, tzinfo=NY), False      # a Saturday
+    assert live.run_trade(config, output)["status"] == "market_closed"
+    assert not (output / "runs").exists() or not list((output / "runs").glob("2026-12-05*"))
+    broker.now, broker.is_open = datetime(2026, 11, 30, 10, 20, tzinfo=NY), True
+    assert live.run_trade(config, output)["status"] == "halted"
 
 
 def test_record_reports_problems(world):

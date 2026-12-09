@@ -6,7 +6,9 @@ on:
   schedule:
     # 16:30 New York (standard time): same-day status, equity taken from the account.
     - cron: "30 21 * * 1-5"
-    # 21:30 New York: the broker has published its official daily equity by now.
+    # 21:30 New York: a second pass. The broker publishes its official daily point overnight
+    # (seen between about 02:15 and 05:45 New York); until then the session's row is provisional,
+    # and the next run after publication replaces it.
     - cron: "30 2 * * 2-6"
   workflow_dispatch:
 

@@ -134,6 +134,16 @@ def session_context(manager: AlpacaManager) -> Dict[str, Any]:
     }
 
 
+def read_portfolio_history(manager: AlpacaManager, config: DefensiveCarryConfig, now: datetime) -> Dict[str, Any]:
+    """The account's daily equity from before the start date up to ``now``.
+
+    The end must be explicit: with a start and no end, the broker returns one
+    month from the start and nothing after it.
+    """
+    end = pd.Timestamp(now).tz_convert(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return manager.get_portfolio_history(timeframe="1D", start=history_window_start(config.start), end=end)
+
+
 def _utc_now() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -217,15 +227,15 @@ def run_trade(config: DefensiveCarryConfig, output_dir: Path, dry_run: bool = Fa
         today: date = context["today"]
         journal["session"] = today.isoformat()
 
-        if (output_dir / "HALT").exists():
-            journal.update(status="halted", message="live/HALT exists; holding positions")
-        elif dry_run:
+        if dry_run:
             # A dry run places nothing, so it may rehearse the whole pipeline at any time.
             _trade_session(config, manager, data_client, context, journal, dry_run=True)
         elif today < config.start:
             journal.update(status="before_start", message=f"first session is {config.start_date}")
         elif not (context["is_session"] and context["is_open"]):
             journal.update(status="market_closed", message="the market is not open")
+        elif (output_dir / "HALT").exists():
+            journal.update(status="halted", message="live/HALT exists; holding positions")
         elif _already_ran(output_dir, today):
             # An earlier attempt today finished. One decision per session: a later
             # attempt must not re-decide on intraday drift.
@@ -254,7 +264,10 @@ def run_trade(config: DefensiveCarryConfig, output_dir: Path, dry_run: bool = Fa
 
 
 def _log_attempt(output_dir: Path, journal: Dict[str, Any]) -> None:
-    """Append one line per attempt: every start of the job is on the record, whatever it did."""
+    """Append one line per attempt made while the market is open, whatever it did.
+
+    Starts outside market hours or before the start date stop at once and leave no line.
+    """
     path = output_dir / "runs" / f"{journal['session']}.attempts.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
     line = {key: journal.get(key) for key in ("run_at", "status", "message", "code_revision", "started_by")}
@@ -294,9 +307,7 @@ def _trade_session(
 
     account = with_retries(lambda: read_account(manager))
     assert_account_is_manageable(account, config)
-    history = parse_portfolio_history(
-        manager.get_portfolio_history(timeframe="1D", start=history_window_start(config.start))
-    )
+    history = parse_portfolio_history(read_portfolio_history(manager, config, context["now"]))
     before_start = history[history.index < pd.Timestamp(config.start)]
     baseline = before_start.index[-1] if len(before_start) else pd.Timestamp(config.start)
     equity = history[(history.index >= baseline) & (history.index < pd.Timestamp(today))]
@@ -388,11 +399,7 @@ def run_record(config: DefensiveCarryConfig, output_dir: Path) -> Dict[str, Any]
     completed = [s for s in sessions if s < today or (s == today and context["closed_for_day"])]
 
     account = with_retries(lambda: read_account(manager))
-    history = parse_portfolio_history(
-        with_retries(
-            lambda: manager.get_portfolio_history(timeframe="1D", start=history_window_start(config.start))
-        )
-    )
+    history = parse_portfolio_history(with_retries(lambda: read_portfolio_history(manager, config, context["now"])))
     provisional = provisional_equity(context, completed, account.equity)
     curve = build_equity_curve(history, completed, config.start, provisional)
 

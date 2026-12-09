@@ -105,3 +105,20 @@ reported 12-08 as missing. The next run restored it. The account's equity is the
 closing value until the next session opens, so the record job now uses it as that session's
 provisional value during those hours, as it already did on the evening of a session. Two tests
 added (223). The order path, the strategy and the configuration (`71b014db16d8`) are unchanged.
+
+Also on 2026-12-09, found by a review of the dates still ahead:
+
+- The broker's portfolio history was read with a start and no end. The broker then returns one
+  month from the start (checked against the account: a start of 2026-10-01 with no end stops on
+  10-30), so from about 2026-12-21 the record job would have lost every session after that date and
+  the trading run's drawdown check would have stopped seeing new peaks. Both reads now pass the
+  broker clock's time as the end. Up to today the history was complete, so no decision or published
+  figure so far was affected. This is the one change in this file that touches a value the trading
+  run reads (the account's equity history, used only by the drawdown check); the strategy, its
+  settings and the order path are unchanged.
+- The kill switch is now checked after the market-hours check, so a halt left in place over a
+  weekend or holiday no longer writes a journal for a day with no session.
+- The attempts log's description now says what it records: starts made while the market is open.
+- The `paper-record.yml` comment now says when the broker publishes its daily point (overnight).
+
+Two tests added (225). The configuration fingerprint is still `71b014db16d8`.
