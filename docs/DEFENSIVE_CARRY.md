@@ -270,6 +270,15 @@ How to read this:
 - **The sleeve alone is weak.** With cash instead of the reserve the Sharpe
   ratio is 0.4 to 0.7. The reserve is the strategy.
 
+### Trade data does not help
+
+[`research/trade_data/`](../research/trade_data/results.md) adds four filters
+built from daily trade data (dollar volume, trade count, VWAP) to the trend
+filter, one at a time. None passed a bar written before the results were seen,
+and a plain smaller sleeve of the same size scored as well or better than every
+one of them, so their apparent gains came from holding less. The strategy does
+not use trade data.
+
 ### Against the strategies the framework ships
 
 [`research/comparison/`](../research/comparison/results.md) backtests this

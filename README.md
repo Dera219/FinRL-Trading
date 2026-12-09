@@ -9,6 +9,7 @@
 > | A reader's guide for judges: rules matched to evidence, a ten-minute check, the code in plain language | [docs/JUDGES_GUIDE.md](docs/JUDGES_GUIDE.md) |
 > | Design, reasoning and backtest | [docs/DEFENSIVE_CARRY.md](docs/DEFENSIVE_CARRY.md) |
 > | Comparison with the framework's own strategies | [research/comparison/results.md](research/comparison/results.md) |
+> | Study: does market trade data help? (no) | [research/trade_data/results.md](research/trade_data/results.md) |
 > | Strategy code | [src/strategies/defensive_carry/](src/strategies/defensive_carry/) |
 > | Today's status | [live/STATUS.md](live/STATUS.md) |
 > | Daily equity curve | [live/equity_curve.csv](live/equity_curve.csv), [chart](live/equity_curve.png) |

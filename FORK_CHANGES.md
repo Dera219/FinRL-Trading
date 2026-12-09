@@ -131,3 +131,9 @@ comparison in `research/comparison/` did not run. It needs one library the strat
 `*.log` rule had kept out; it is now committed. With both, a fresh clone reproduces `results.md`
 exactly. The daily status is now posted to the log issue once per session instead of after every
 evening run. No strategy code, setting or record changed.
+
+2026-12-10: added `research/trade_data/`, an offline study of whether daily
+market trade data (dollar volume, trade count, VWAP) improves the strategy. The
+pass bar was committed with the study and written before any result was seen.
+No filter passed; each did no better than a plain smaller sleeve of the same
+size. Research only: no strategy code, setting or record changed.
