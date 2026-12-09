@@ -393,7 +393,7 @@ def run_record(config: DefensiveCarryConfig, output_dir: Path) -> Dict[str, Any]
             lambda: manager.get_portfolio_history(timeframe="1D", start=history_window_start(config.start))
         )
     )
-    provisional = {today: account.equity} if completed and completed[-1] == today else {}
+    provisional = provisional_equity(context, completed, account.equity)
     curve = build_equity_curve(history, completed, config.start, provisional)
 
     after = f"{(config.start - timedelta(days=1)).isoformat()}T00:00:00Z"
@@ -434,6 +434,25 @@ def run_record(config: DefensiveCarryConfig, output_dir: Path) -> Dict[str, Any]
     )
     print(status)
     return metrics
+
+
+def provisional_equity(context: Dict[str, Any], completed: Sequence[date], equity: float) -> Dict[date, float]:
+    """The account's equity, standing in for the latest session until the broker publishes it.
+
+    The account's equity is the latest session's closing value from that session's
+    close until the next session opens. That covers the evening of a session day,
+    the night after it, and any weekend or holiday that follows. The broker's
+    daily history adds the session some hours later; until then the curve would
+    otherwise lose that session and report it as missing.
+    """
+    if not completed:
+        return {}
+    latest = completed[-1]
+    if latest == context["today"]:
+        return {latest: equity}
+    if not context["is_open"] and not context["closed_for_day"]:
+        return {latest: equity}  # today is not a session, or it has not opened yet
+    return {}
 
 
 def _reserve_closes(

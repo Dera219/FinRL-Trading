@@ -98,3 +98,10 @@ gave -0.10 where -0.08 was printed; the difference is the accrual convention). N
 Also on 2026-12-07, documentation only: `docs/JUDGES_GUIDE.md` matches each line of the challenge
 page to the file that shows it, gives a ten-minute browser check, and describes each source file in
 plain language. No code, test, workflow, setting or record changed.
+
+On 2026-12-09, reporting only: a record run that GitHub started after midnight New York (01:00 on
+12-09) found no broker point yet for the previous session, published a curve ending on 12-07 and
+reported 12-08 as missing. The next run restored it. The account's equity is the previous session's
+closing value until the next session opens, so the record job now uses it as that session's
+provisional value during those hours, as it already did on the evening of a session. Two tests
+added (223). The order path, the strategy and the configuration (`71b014db16d8`) are unchanged.

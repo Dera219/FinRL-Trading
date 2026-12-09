@@ -26,7 +26,7 @@ The left column quotes the challenge page. The right column says where to look.
 | "No manual intervention during execution" | Every run is started by a clock. Each journal records what started it and at which code revision. The design document lists the three runs that were started by hand (none of them placed an order) and explains how to verify the rest. |
 | "Risk-adjusted return (Sharpe/Sortino)", "Maximum drawdown", "Performance stability" | [live/metrics.json](../live/metrics.json) and [live/STATUS.md](../live/STATUS.md), recomputed after every session from the broker's figures. |
 | "Strategy documentation" | [DEFENSIVE_CARRY.md](DEFENSIVE_CARRY.md), this page, [FORK_CHANGES.md](../FORK_CHANGES.md), and a [comparison with the framework's own strategies](../research/comparison/results.md). |
-| "Code quality" | 221 automated tests and a lint check run on every code change, with a rule that at least 90% of the strategy's lines are exercised by tests. The results are public under the repository's Actions tab. |
+| "Code quality" | 223 automated tests and a lint check run on every code change, with a rule that at least 90% of the strategy's lines are exercised by tests. The results are public under the repository's Actions tab. |
 
 ## 2. A ten-minute check, in a browser
 

@@ -316,6 +316,38 @@ def test_record_rebuilds_all_public_files_from_the_broker(world, capsys):
     assert len(curve) == 3 and curve[2].startswith("2026-11-30,100012.34") and curve[2].endswith(",broker")
 
 
+def test_record_after_midnight_keeps_the_last_session_until_the_broker_publishes_it(world):
+    """A late record run after midnight New York must not drop the previous session.
+
+    On 2026-12-09 a record run started at 01:00 found no broker point for 12-08
+    yet, published a curve ending on 12-07 and reported 12-08 as missing.
+    """
+    broker, _, output, config = world
+    live.run_trade(config, output)
+    broker.now, broker.is_open = datetime(2026, 12, 1, 1, 0, tzinfo=NY), False      # 01:00, before the open
+    metrics = live.run_record(config, output)
+    curve = (output / "equity_curve.csv").read_text().splitlines()
+    assert metrics["as_of"] == "2026-11-30" and metrics["problems"] == []
+    assert curve[-1].startswith("2026-11-30,") and curve[-1].endswith(",provisional")
+    # Once today's session has opened, the account no longer shows the previous close.
+    broker.now, broker.is_open = datetime(2026, 12, 1, 11, 0, tzinfo=NY), True
+    problems = live.run_record(config, output)["problems"]
+    assert any("no equity recorded for: 2026-11-30" in p for p in problems)
+
+
+def test_provisional_equity_covers_only_the_hours_the_account_shows_the_last_close():
+    s1, s2 = date(2026, 12, 7), date(2026, 12, 8)
+    ctx = {"today": s2, "is_open": False, "closed_for_day": True}
+    assert live.provisional_equity(ctx, [s1, s2], 5.0) == {s2: 5.0}               # evening of a session
+    ctx = {"today": date(2026, 12, 9), "is_open": False, "closed_for_day": False}
+    assert live.provisional_equity(ctx, [s1, s2], 5.0) == {s2: 5.0}               # night, before the open
+    ctx = {"today": date(2026, 12, 9), "is_open": True, "closed_for_day": False}
+    assert live.provisional_equity(ctx, [s1, s2], 5.0) == {}                      # market open: not a close
+    ctx = {"today": date(2026, 12, 12), "is_open": False, "closed_for_day": False}
+    assert live.provisional_equity(ctx, [s1, s2], 5.0) == {s2: 5.0}               # weekend
+    assert live.provisional_equity(ctx, [], 5.0) == {}
+
+
 def test_record_reports_problems(world):
     broker, _, output, config = world
     broker.orders.append({"id": "m1", "client_order_id": "manual", "symbol": "RSV", "side": "buy", "qty": "1",
