@@ -20,21 +20,18 @@ None.
 
 ## Last trading run
 
-2026-12-10: **traded** (3 orders filled)
-Sleeve 3.58% of equity, sleeve volatility estimate 14.0%, drawdown governor normal.
+2026-12-11: **traded** (8 orders filled)
+Sleeve 3.23% of equity, sleeve volatility estimate 15.5%, drawdown governor normal.
 
 ## Positions
 
 | Symbol | Quantity | Value | Weight |
 |---|---:|---:|---:|
-| BOXX | 806.3649 | $96,288.03 | 96.41% |
-| XLRE | 13.0231 | $567.03 | 0.57% |
-| XLP | 6.0529 | $545.25 | 0.55% |
-| XLV | 2.8600 | $513.66 | 0.51% |
-| XLF | 9.2884 | $507.89 | 0.51% |
-| XLB | 9.9860 | $500.90 | 0.50% |
-| XLY | 3.7118 | $423.26 | 0.42% |
-| XLE | 4.3945 | $264.02 | 0.26% |
+| BOXX | 807.6203 | $96,441.97 | 96.56% |
+| XLF | 16.2713 | $889.15 | 0.89% |
+| XLP | 9.6298 | $869.18 | 0.87% |
+| XLV | 4.5123 | $814.61 | 0.82% |
+| XLE | 11.1443 | $659.69 | 0.66% |
 
 ## Orders on 2026-12-10
 
