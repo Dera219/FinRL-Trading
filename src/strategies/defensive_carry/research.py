@@ -173,8 +173,8 @@ def variants(config: DefensiveCarryConfig, ablations: bool) -> Dict[str, Defensi
                     config, target_vol=0.01, rebalance_band=0.0025
                 ),
                 "1% vol target only (band unchanged)": dataclasses.replace(config, target_vol=0.01),
-                "0.25% vol target, 0.0625% band (not used)": dataclasses.replace(
-                    config, target_vol=0.0025, rebalance_band=0.000625
+                "0.5% vol target, 0.125% band (traded 2026-12-01 to 12-11)": dataclasses.replace(
+                    config, target_vol=0.005, rebalance_band=0.00125
                 ),
                 "no ex-dividend step-aside": dataclasses.replace(config, skip_ex_dividend=False),
                 "no drawdown governor": dataclasses.replace(config, dd_soft=0.5, dd_hard=0.6),

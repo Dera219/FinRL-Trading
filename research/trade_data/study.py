@@ -54,6 +54,20 @@ BASELINE = "Defensive Carry (as configured)"
 COSTS = (2.0, 10.0)
 
 
+def study_config():
+    """The settings this study was run on (fingerprint 71b014db16d8, live 2026-12-01 to 12-11).
+
+    The live configuration has changed since; pinning the study's settings keeps
+    its published results reproducible.
+    """
+    config = dataclasses.replace(
+        load_config(None), target_vol=0.005, rebalance_band=0.00125, start_date="2026-12-01", version="1.0.0"
+    )
+    if not config.fingerprint().startswith("71b014db16d8"):
+        raise SystemExit("the study's pinned settings no longer match fingerprint 71b014db16d8")
+    return config
+
+
 # --------------------------------------------------------------------------- #
 # Data
 # --------------------------------------------------------------------------- #
@@ -238,7 +252,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     parser.add_argument("--refresh", action="store_true")
     args = parser.parse_args()
-    config = load_config(None)
+    config = study_config()
     set_global_seeds(config.seed)
     if args.refresh or not (DATA / "bars.csv").exists():
         download(config)

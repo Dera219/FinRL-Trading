@@ -18,7 +18,7 @@ The left column quotes the challenge page. The right column says where to look.
 | "Must use official FinRL-Trading framework" | This repository is a fork of it. The strategy is a subclass of the framework's `BaseStrategy` ([strategy.py](../src/strategies/defensive_carry/strategy.py)) and its orders go through the framework's `AlpacaManager` ([execution.py](../src/strategies/defensive_carry/execution.py)). The design document lists exactly which framework parts are used. |
 | "Must connect to Alpaca Paper Trading. No mock data or simulated environments" | The code refuses any broker address other than `paper-api.alpaca.markets`. The equity curve is rebuilt from the broker's own account history twice a day, and every order in [live/trades.csv](../live/trades.csv) carries the broker's order id. |
 | "Asset Universe: U.S. Equities" | Twelve U.S.-listed exchange-traded funds: the eleven Select Sector SPDR funds and BOXX. Alpaca classes all twelve as `us_equity`. The design document discusses this choice under "Is this within the rules, and in their spirit?". |
-| "Min Period: 30 Trading Days" | One continuous run from 1 December 2026. [live/equity_curve.csv](../live/equity_curve.csv) has one row per session; [live/STATUS.md](../live/STATUS.md) shows the session count. |
+| "Min Period: 30 Trading Days" | One continuous run from 14 December 2026 (a first run of nine sessions, 1 to 11 December, was restarted with a smaller equity sleeve and is published in [live/first_run_2026-12-01_to_2026-12-11/](../live/first_run_2026-12-01_to_2026-12-11/); the design document's "Restart on 14 December" gives the reason and the result). [live/equity_curve.csv](../live/equity_curve.csv) has one row per session; [live/STATUS.md](../live/STATUS.md) shows the session count. |
 | "Public GitHub repo, clear requirements.txt" | [requirements.txt](../requirements.txt), plus [requirements-lock.txt](../requirements-lock.txt) with every dependency pinned and hashed. |
 | "Fixed random seeds where applicable" | The strategy draws no random numbers. The seed in [config.yaml](../src/strategies/defensive_carry/config.yaml) is still set in every process, so that no library can introduce randomness. |
 | "Trade logs" | [live/trades.csv](../live/trades.csv), rebuilt from the broker. Each session also has a journal in [live/runs/](../live/runs/) with the prices used, the plan, and the orders. |
@@ -31,11 +31,14 @@ The left column quotes the challenge page. The right column says where to look.
 ## 2. A ten-minute check, in a browser
 
 1. **Is the record continuous?** Open [live/equity_curve.csv](../live/equity_curve.csv).
-   There should be one row for every U.S. trading session since 1 December 2026
+   There should be one row for every U.S. trading session since 14 December 2026
+   (the first row, 11 December, is the baseline)
    and no gaps.
 2. **Did the settings change during the run?** Each journal in
    [live/runs/](../live/runs/) records a `config_fingerprint`. It should be the
-   same value in every journal from 1 December onward.
+   same value, `cb0ab0eaf890`, in every journal from 14 December onward. Journals
+   from 1 to 11 December carry `71b014db16d8`: that is the first run, restarted
+   on 14 December, as the design document explains.
 3. **Did a person place a trade?** In each journal, `started_by` names what
    started the run. Every run that placed orders should show an `origin` that
    is a clock (GitHub's schedule or `backup-timer`), not `manual`.

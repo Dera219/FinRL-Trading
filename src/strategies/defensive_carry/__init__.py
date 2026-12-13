@@ -23,4 +23,4 @@ from .config import DefensiveCarryConfig, load_config
 from .strategy import DefensiveCarryStrategy
 
 __all__ = ["DefensiveCarryConfig", "DefensiveCarryStrategy", "load_config"]
-__version__ = "1.0.0"
+__version__ = "1.1.0"

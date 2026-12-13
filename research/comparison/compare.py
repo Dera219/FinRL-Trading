@@ -32,6 +32,7 @@ sys.dont_write_bytecode = True
 
 import argparse
 import contextlib
+import dataclasses
 import io
 import json
 import os
@@ -76,6 +77,21 @@ WINDOW = 30  # sessions in the contest
 AR_CONFIG = REPO / "src" / "strategies" / "AdaptiveRotationConf_v1.2.2.yaml"
 AR_BACKTEST_START = "2022-12-30"  # a Friday: the decision executed on the first window session
 SECTORS = ["XLB", "XLC", "XLE", "XLF", "XLI", "XLK", "XLP", "XLRE", "XLU", "XLV", "XLY"]
+
+
+def study_config():
+    """The settings this comparison was run on (fingerprint 71b014db16d8, live 2026-12-01 to 12-11).
+
+    The live configuration has changed since; pinning the study's settings keeps
+    its published results reproducible.
+    """
+    config = dataclasses.replace(
+        load_config(None), target_vol=0.005, rebalance_band=0.00125, start_date="2026-12-01", version="1.0.0"
+    )
+    if not config.fingerprint().startswith("71b014db16d8"):
+        raise SystemExit("the comparison's pinned settings no longer match fingerprint 71b014db16d8")
+    return config
+
 OURS = "Defensive Carry (ours)"
 
 
@@ -94,7 +110,7 @@ def download_defensive_carry_data() -> None:
     """Exactly what research.py loads for the design document, through FETCH_END."""
     from src.strategies.defensive_carry.research import load_research_data
 
-    data = load_research_data(load_config(None), FETCH_START, FETCH_END)
+    data = load_research_data(study_config(), FETCH_START, FETCH_END)
     data.closes.to_csv(DATA / "dc_closes.csv", date_format="%Y-%m-%d")
     ex = {s: [d.isoformat() for d in ds] for s, ds in data.ex_dates.items()}
     (DATA / "dc_ex_dates.json").write_text(json.dumps(ex, indent=1, sort_keys=True))
@@ -320,7 +336,7 @@ def run_defensive_carry(closes: pd.DataFrame, ex_dates, end: date):
     position = int(closes.index.searchsorted(pd.Timestamp(end)))
     segment = closes.iloc[: position + 2]  # run_backtest needs one session after the last one it values
     result = run_backtest(
-        DefensiveCarryStrategy(load_config(None)), segment, ex_dates=ex_dates, cost_bps=COST_BPS, start=WINDOW_START
+        DefensiveCarryStrategy(study_config()), segment, ex_dates=ex_dates, cost_bps=COST_BPS, start=WINDOW_START
     )
     return result.equity.loc[: pd.Timestamp(end)], result
 
@@ -615,7 +631,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     # Check against the design document: same call research.py makes with --end 2026-11-25.
     doc_closes = dc_closes.loc[: pd.Timestamp(DOC_END)]
     doc_result = run_backtest(
-        DefensiveCarryStrategy(load_config(None)), doc_closes, ex_dates=ex_dates, start=WINDOW_START
+        DefensiveCarryStrategy(study_config()), doc_closes, ex_dates=ex_dates, start=WINDOW_START
     )
     doc_summary = dc_metrics.summarise(doc_result.equity)
     doc_returns = dc_metrics.daily_returns(doc_result.equity)

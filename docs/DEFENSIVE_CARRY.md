@@ -6,15 +6,15 @@ Backtest evidence: [`docs/backtest/`](backtest/).
 
 ## The strategy in one paragraph
 
-About 95% or more of the account is held in a reserve that earns the Treasury
+About 97% or more of the account is held in a reserve that earns the Treasury
 bill rate (BOXX, a US-listed ETF). The rest is a small sleeve of the eleven
 Select Sector SPDR ETFs. A sector is held only while it is above its 200-day
 average; the sectors held are weighted by inverse volatility; and the sleeve as
-a whole is sized to add 0.5% of annualised volatility to the account, never
+a whole is sized to add 0.25% of annualised volatility to the account, never
 above 15% of equity. A drawdown governor halves the sleeve's target when the account is
 1.0% below its recent peak and sets it to zero at 1.5%; at the present sleeve
 size that is a backstop that market moves alone are very unlikely to reach. The strategy runs once per
-session and trades a name only when it is more than 0.125% of equity away from
+session and trades a name only when it is more than 0.0625% of equity away from
 its target.
 
 ## Why it looks like this
@@ -71,8 +71,9 @@ this venue for these 30 days under this scoring, and the answer is mostly the
 risk-free asset, with a small, risk-budgeted equity position.
 
 **Why the sleeve is there at all.** The tables below show that the reserve
-alone scores better than the reserve plus the sleeve on every scored measure. The
-sleeve is not there to improve the score. It is there because this is a trading
+alone has the higher Sharpe ratio in both periods (the strategy has the smaller
+drawdown from 2023 only because it steps aside from the reserve's one
+distribution). The sleeve is not there to improve the score. It is there because this is a trading
 challenge about equities: the sleeve is a real, fully specified equity strategy
 (selection, timing, allocation, two risk overlays) run at a risk level where its
 lack of proven edge cannot do damage. Its cost is published: compare the
@@ -84,12 +85,15 @@ higher and would have been a savings account, not an entry.
 The source of return is carry: being paid the short-term interest rate. It is
 not prediction. The tables below include the strategy's Sharpe ratio measured
 against its own reserve, which is what is left after subtracting what holding
-only the reserve would have earned. That figure is 0.10 for 2023 to 2026 and
-0.54 for 2017 to 2022. The sector sleeve has no demonstrated edge, and nothing
+only the reserve would have earned. That figure is 0.16 for 2023 to 2026 and
+0.51 for 2017 to 2022. The sector sleeve has no demonstrated edge, and nothing
 in this repository claims one.
 
 The headline Sharpe ratio is computed against a 0% risk-free rate. Measured
-against the Treasury bill rate it is about zero and slightly negative: about
+against the Treasury bill rate it is about zero and slightly negative (the
+figures in this paragraph were computed at the 0.5% setting in force until 11
+December; the present setting sits closer to the reserve alone, which scores
+-0.29 against the 13-week bill): about
 -0.1 against the 13-week bill over 2023 to 2026 (-0.07 to -0.10 depending on
 how the daily rate is accrued; US Treasury daily bill rates, coupon
 equivalent) and -0.01 against the 4-week bill, because the reserve earns
@@ -124,6 +128,47 @@ story, so that nobody has to reconstruct it from the commit history.
 - The configuration fingerprint was `f53e8404a927` on 30 November and is
   `71b014db16d8` from 1 December. Any later change would show the same way.
 
+## Restart on 14 December
+
+The scored run starts on **2026-12-14**. The nine sessions from 1 to 11
+December are a first run that is published in full and is not the scored run.
+
+- **What happened.** Over those nine sessions the account went from
+  $99,864.61 to $99,854.64 (-0.010%), with a maximum drawdown of 0.039%. The
+  reserve earned about $97. The sector sleeve, about 3.5% of the account, lost
+  about $107 while the market fell about 3% (SPY -3.2% from 27 November to 11
+  December, with a 2.9% fall on 10 December). The sleeve gave back what the
+  reserve earned.
+- **What changed.** On 13 December, a Sunday, the volatility target was
+  halved from 0.5% to 0.25% and the rebalance band with it (0.125% to 0.0625%
+  of equity). The sleeve is now about 1.5% of the account. Nothing else
+  changed: the same funds, the same trend filter, the same weighting, the same
+  governor.
+- **This is a reaction to a result, and it should be read as one.** On 30
+  November the same change was considered and turned down by judgement, as
+  written above: a 1.5% sleeve looked too small to call a strategy. Nine live
+  sessions showed what the backtest table had said all along, that at 0.5% the
+  sleeve's swings were as large as everything the reserve earns. The 0.25%
+  setting is not new: its row has been in the backtest table since before the
+  first trade, and it is better on every scored measure in both periods.
+- **Why a restart.** For the same reason as on 1 December: changing a
+  parameter during a run would break the rule against intervention. The 30
+  sessions start again, and the first run's result is not carried into the
+  scored one in either direction. The equity curve's baseline is the close of
+  11 December, with the positions held then; the first run of the new period
+  sells about half the sleeve into the reserve by itself, and no order is
+  placed by hand.
+- **Where the first run is.** Its equity curve, trade log, metrics and last
+  status report are in
+  [`live/first_run_2026-12-01_to_2026-12-11/`](../live/first_run_2026-12-01_to_2026-12-11/),
+  copied before the restart and not touched since. Its decision journals stay
+  in `live/runs/`.
+- **Fingerprints.** `f53e8404a927` on 30 November, `71b014db16d8` from 1 to 11
+  December, `cb0ab0eaf890` from 14 December. Version 1.1.0.
+- **A reader is entitled to discount a run that was restarted twice.** Both
+  restarts moved in the same direction, toward less risk, and both are on the
+  record with the results that preceded them.
+
 ## The pipeline
 
 The strategy implements the FinRL-X weight-centric contract,
@@ -137,7 +182,7 @@ ineligible names afterwards and renormalising.
 | S, selection | Fixed universe: XLB XLC XLE XLF XLI XLK XLP XLRE XLU XLV XLY | `config.yaml` |
 | T, timing | A sector is eligible only if its last close is above its 200-day average | `signals.trend_eligible` |
 | A, allocation | Inverse 60-day volatility, each name capped at 30% of the sleeve; when few sectors qualify the shortfall is left in the reserve | `signals.inverse_volatility_weights` |
-| R, risk overlay | Sleeve fraction = min(15%, 0.5% / sleeve volatility), where sleeve volatility is the larger of the 20-day and 60-day estimates | `risk.volatility_target_fraction` |
+| R, risk overlay | Sleeve fraction = min(15%, 0.25% / sleeve volatility), where sleeve volatility is the larger of the 20-day and 60-day estimates | `risk.volatility_target_fraction` |
 | R, risk overlay | Drawdown from the 63-session peak: at 1.0% the sleeve target is halved, at 1.5% it is zero; a cut smaller than the rebalance band is not traded | `risk.drawdown_governor` |
 | R, venue | A name that goes ex-dividend on the next session is not held overnight | `risk.ex_dividend_blocked` |
 | Reserve | Everything not in the sleeve, less a 0.2% cash buffer | `strategy.decide` |
@@ -149,7 +194,7 @@ then depend on the positions actually held. Each risk control can only make the
 sleeve smaller.
 
 Two execution thresholds keep small orders out: a sleeve name trades only when
-it is 0.125% of equity off target, the reserve only when cash exceeds the 0.2%
+it is 0.0625% of equity off target, the reserve only when cash exceeds the 0.2%
 buffer by a further 0.1% of equity, and no rebalancing order is smaller than
 $25 (a name leaving the sleeve is always sold).
 
@@ -221,15 +266,15 @@ Method, so the numbers can be judged:
 
 | Variant | CAGR | Vol | Sharpe | Sortino | Max DD | R2 | Sharpe vs reserve | 30d gain | 30d median Sharpe | 30d DD p95 | 30d DD worst | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Defensive Carry (as configured) | 4.66% | 0.62% | 7.35 | 14.07 | 0.39% | 0.993 | 0.10 | 99% | 8.54 | 0.23% | 0.39% | sleeve avg 4.2%, turnover 2.8x/yr |
+| Defensive Carry (as configured) | 4.65% | 0.45% | 10.19 | 24.38 | 0.19% | 0.995 | 0.16 | 100% | 11.11 | 0.14% | 0.19% | sleeve avg 2.1%, turnover 1.8x/yr |
 | 2% vol target, 25% cap, 0.25% band (the first setting) | 4.49% | 1.99% | 2.22 | 3.21 | 2.41% | 0.944 | -0.04 | 82% | 3.24 | 1.22% | 2.17% | sleeve avg 16.5%, turnover 9.2x/yr |
 | 1% vol target, 0.25% band (traded on 2026-11-30) | 4.67% | 1.06% | 4.30 | 6.85 | 0.88% | 0.986 | 0.07 | 92% | 5.32 | 0.47% | 0.85% | sleeve avg 8.5%, turnover 4.8x/yr |
-| 1% vol target only (band unchanged) | 4.71% | 1.06% | 4.36 | 7.01 | 0.84% | 0.986 | 0.11 | 92% | 5.34 | 0.48% | 0.83% | sleeve avg 8.5%, turnover 5.0x/yr |
-| 0.25% vol target, 0.0625% band (not used) | 4.65% | 0.45% | 10.19 | 24.38 | 0.19% | 0.995 | 0.16 | 100% | 11.11 | 0.14% | 0.19% | sleeve avg 2.1%, turnover 1.8x/yr |
-| no ex-dividend step-aside | 4.61% | 0.63% | 7.12 | 13.12 | 0.39% | 0.994 | 0.01 | 99% | 8.40 | 0.26% | 0.39% | sleeve avg 4.3%, turnover 1.7x/yr |
-| no drawdown governor | 4.66% | 0.62% | 7.35 | 14.07 | 0.39% | 0.993 | 0.10 | 99% | 8.54 | 0.23% | 0.39% | sleeve avg 4.2%, turnover 2.8x/yr |
-| no trend filter (hold all sectors) | 4.84% | 0.62% | 7.61 | 15.52 | 0.34% | 0.996 | 0.44 | 100% | 8.81 | 0.22% | 0.34% | sleeve avg 4.4%, turnover 1.6x/yr |
-| sleeve alone (cash reserve) | 0.22% | 0.50% | 0.45 | 0.60 | 0.81% | 0.505 | -6.76 | 64% | 1.05 | 0.36% | 0.59% | sleeve avg 4.2%, turnover 1.3x/yr |
+| 1% vol target only (band unchanged) | 4.72% | 1.06% | 4.37 | 7.02 | 0.86% | 0.986 | 0.12 | 92% | 5.36 | 0.49% | 0.84% | sleeve avg 8.5%, turnover 5.2x/yr |
+| 0.5% vol target, 0.125% band (traded 2026-12-01 to 12-11) | 4.66% | 0.62% | 7.35 | 14.07 | 0.39% | 0.993 | 0.10 | 99% | 8.54 | 0.23% | 0.39% | sleeve avg 4.2%, turnover 2.8x/yr |
+| no ex-dividend step-aside | 4.60% | 0.46% | 9.67 | 20.24 | 0.24% | 0.996 | -0.03 | 100% | 11.15 | 0.19% | 0.24% | sleeve avg 2.2%, turnover 1.0x/yr |
+| no drawdown governor | 4.65% | 0.45% | 10.19 | 24.38 | 0.19% | 0.995 | 0.16 | 100% | 11.11 | 0.14% | 0.19% | sleeve avg 2.1%, turnover 1.8x/yr |
+| no trend filter (hold all sectors) | 4.74% | 0.45% | 10.37 | 25.96 | 0.15% | 0.997 | 0.48 | 100% | 11.53 | 0.14% | 0.15% | sleeve avg 2.2%, turnover 1.2x/yr |
+| sleeve alone (cash reserve) | 0.11% | 0.25% | 0.45 | 0.60 | 0.41% | 0.505 | -9.43 | 64% | 1.04 | 0.18% | 0.30% | sleeve avg 2.1%, turnover 0.6x/yr |
 | reserve alone | 4.60% | 0.40% | 11.35 | 24.04 | 0.26% | 0.997 |  | 100% | 12.87 | 0.12% | 0.26% |  |
 | SPY, price only | 17.55% | 15.40% | 1.13 | 1.67 | 19.00% | 0.961 | 0.83 | 70% | 1.82 | 8.64% | 16.44% |  |
 
@@ -237,30 +282,33 @@ Method, so the numbers can be judged:
 
 | Variant | CAGR | Vol | Sharpe | Sortino | Max DD | R2 | Sharpe vs reserve | 30d gain | 30d median Sharpe | 30d DD p95 | 30d DD worst | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Defensive Carry (as configured) | 1.28% | 0.53% | 2.40 | 3.45 | 0.56% | 0.918 | 0.54 | 81% | 2.52 | 0.42% | 0.55% | sleeve avg 4.1%, turnover 1.9x/yr |
+| Defensive Carry (as configured) | 1.15% | 0.33% | 3.48 | 5.52 | 0.27% | 0.899 | 0.51 | 84% | 3.14 | 0.18% | 0.27% | sleeve avg 2.0%, turnover 1.0x/yr |
 | 2% vol target, 25% cap, 0.25% band (the first setting) | 2.12% | 1.69% | 1.25 | 1.67 | 2.62% | 0.927 | 0.66 | 73% | 1.91 | 1.44% | 1.91% | sleeve avg 14.2%, turnover 6.1x/yr |
 | 1% vol target, 0.25% band (traded on 2026-11-30) | 1.53% | 0.97% | 1.58 | 2.15 | 1.21% | 0.932 | 0.54 | 76% | 2.11 | 0.84% | 1.04% | sleeve avg 7.9%, turnover 3.5x/yr |
-| 1% vol target only (band unchanged) | 1.55% | 0.97% | 1.60 | 2.19 | 1.24% | 0.932 | 0.57 | 76% | 2.08 | 0.84% | 1.04% | sleeve avg 8.0%, turnover 3.6x/yr |
-| 0.25% vol target, 0.0625% band (not used) | 1.15% | 0.33% | 3.48 | 5.52 | 0.27% | 0.899 | 0.51 | 84% | 3.14 | 0.18% | 0.27% | sleeve avg 2.0%, turnover 1.0x/yr |
-| no ex-dividend step-aside | 1.24% | 0.54% | 2.30 | 3.30 | 0.57% | 0.915 | 0.45 | 81% | 2.37 | 0.43% | 0.55% | sleeve avg 4.1%, turnover 1.3x/yr |
-| no drawdown governor | 1.28% | 0.53% | 2.40 | 3.45 | 0.56% | 0.918 | 0.54 | 81% | 2.52 | 0.42% | 0.55% | sleeve avg 4.1%, turnover 1.9x/yr |
-| no trend filter (hold all sectors) | 1.31% | 0.57% | 2.30 | 3.34 | 0.79% | 0.912 | 0.55 | 80% | 2.63 | 0.40% | 0.74% | sleeve avg 4.2%, turnover 1.0x/yr |
-| sleeve alone (cash reserve) | 0.33% | 0.48% | 0.68 | 0.89 | 0.75% | 0.818 | -1.31 | 69% | 1.44 | 0.47% | 0.58% | sleeve avg 4.1%, turnover 1.0x/yr |
+| 1% vol target only (band unchanged) | 1.57% | 0.97% | 1.61 | 2.21 | 1.27% | 0.931 | 0.58 | 76% | 2.09 | 0.84% | 1.05% | sleeve avg 8.0%, turnover 3.7x/yr |
+| 0.5% vol target, 0.125% band (traded 2026-12-01 to 12-11) | 1.28% | 0.53% | 2.40 | 3.45 | 0.56% | 0.918 | 0.54 | 81% | 2.52 | 0.42% | 0.55% | sleeve avg 4.1%, turnover 1.9x/yr |
+| no ex-dividend step-aside | 1.12% | 0.33% | 3.41 | 5.38 | 0.28% | 0.897 | 0.42 | 83% | 3.16 | 0.19% | 0.27% | sleeve avg 2.1%, turnover 0.7x/yr |
+| no drawdown governor | 1.15% | 0.33% | 3.48 | 5.52 | 0.27% | 0.899 | 0.51 | 84% | 3.14 | 0.18% | 0.27% | sleeve avg 2.0%, turnover 1.0x/yr |
+| no trend filter (hold all sectors) | 1.16% | 0.34% | 3.39 | 5.43 | 0.30% | 0.896 | 0.53 | 84% | 3.19 | 0.17% | 0.29% | sleeve avg 2.1%, turnover 0.6x/yr |
+| sleeve alone (cash reserve) | 0.16% | 0.24% | 0.68 | 0.90 | 0.38% | 0.819 | -2.66 | 69% | 1.44 | 0.24% | 0.29% | sleeve avg 2.0%, turnover 0.5x/yr |
 | reserve alone | 1.03% | 0.22% | 4.66 | 8.90 | 0.21% | 0.864 |  | 73% | 2.97 | 0.04% | 0.08% |  |
 | SPY, price only | 9.38% | 19.53% | 0.56 | 0.76 | 34.18% | 0.846 | 0.50 | 69% | 1.55 | 13.24% | 34.18% |  |
 
 How to read this:
 
-- **Lower risk targets do better on every scored measure.** The first four
-  rows are the same strategy at a 2%, 1%, 0.5% and 0.25% volatility target.
-  From 2023 the Sharpe ratio goes 2.22, 4.30, 7.35, 10.19 and the maximum
-  drawdown 2.41%, 0.88%, 0.39%, 0.19%.
+- **Lower risk targets do better on every scored measure.** The first row is
+  the strategy as configured, at a 0.25% volatility target; the rows marked
+  2%, 1% and 0.5% are the same strategy at the targets it has used before.
+  From 2023 the Sharpe ratio goes 2.22, 4.30, 7.35, 10.19 as the target falls
+  from 2% to 0.25%, and the maximum drawdown 2.41%, 0.88%, 0.39%, 0.19%.
 - **Which settings were chosen after seeing a backtest.** Two, both in the
   same direction and for the reason above. After the first backtest the
   target went from 2% to 1% and the sleeve cap from 25% to 15%. On 30 November
   the target went from 1% to 0.5% and the rebalance band was halved to match
   (see "Restart on 1 December"). The row that changes the target alone shows
-  the band is not what moves the result. Nothing else was tuned.
+  the band is not what moves the result. A third change, from 0.5% to 0.25%
+  on 13 December, was made after nine live sessions and not after a backtest
+  (see "Restart on 14 December"). Nothing else was tuned.
 - **The drawdown governor is a backstop.** At this risk level it did not fire
   in either sample: the rows with and without it are identical. It is kept
   because a control that has not been needed yet is not the same as one that
@@ -271,7 +319,7 @@ How to read this:
   backtests get overfitted, and its purpose is a long bear market, which
   neither sample contains.
 - **The ex-dividend step-aside is worth little.** It added 0.05% a year from
-  2023 and 0.04% a year before, for about one and a half times the turnover.
+  2023 and 0.03% a year before, for about one and a half times the turnover.
   It is kept because its reason is a fact about the venue, not a fitted result.
 - **The sleeve alone is weak.** With cash instead of the reserve the Sharpe
   ratio is 0.4 to 0.7. The reserve is the strategy.
@@ -292,7 +340,10 @@ strategy beside the framework's own Adaptive Rotation v1.2.2 (shipped
 configuration, unmodified, run through the framework's own backtest), a
 momentum portfolio on the framework's TSMOM signal, and four plain references,
 over 2023-01-03 to 2026-11-27 with the same 2 bp cost and one-session execution
-lag. One command reproduces it offline from committed data.
+lag. One command reproduces it offline from committed data. It was run on the
+settings in force until 11 December (0.5% target, fingerprint `71b014db16d8`)
+and is pinned to them; at the present 0.25% target the Defensive Carry row
+moves toward the BOXX row.
 
 | Strategy | Return a year | Sharpe at 0% | Sharpe above 13-week bills | Max drawdown | 30-session windows up |
 |---|---|---|---|---|---|

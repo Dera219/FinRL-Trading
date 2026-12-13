@@ -30,7 +30,7 @@ class DefensiveCarryConfig:
     sleeve_symbols: Tuple[str, ...]
     reserve_symbol: Optional[str] = "BOXX"
     name: str = "defensive_carry"
-    version: str = "1.0.0"
+    version: str = "1.1.0"
     seed: int = 20261130
 
     use_trend_filter: bool = True
@@ -39,7 +39,7 @@ class DefensiveCarryConfig:
     vol_window_long: int = 60
     max_weight_in_sleeve: float = 0.30
 
-    target_vol: float = 0.005
+    target_vol: float = 0.0025
     max_sleeve: float = 0.15
     dd_window: int = 63
     dd_soft: float = 0.010
@@ -47,14 +47,14 @@ class DefensiveCarryConfig:
     dd_hard: float = 0.015
     skip_ex_dividend: bool = True
 
-    rebalance_band: float = 0.00125
+    rebalance_band: float = 0.000625
     reserve_band: float = 0.001
     cash_buffer: float = 0.002
     min_order_notional: float = 25.0
     max_order_fraction: float = 1.0
     price_tolerance: float = 0.05
 
-    start_date: str = "2026-12-01"
+    start_date: str = "2026-12-14"
     history_sessions: int = 320
     data_feed: str = "sip"
     risk_free_rate: float = 0.0

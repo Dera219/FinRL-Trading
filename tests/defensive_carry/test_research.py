@@ -92,7 +92,7 @@ def test_ablations_each_change_what_their_label_says(default_config):
     assert changed(first) == {"target_vol", "max_sleeve", "rebalance_band"}
     assert changed("1% vol target, 0.25% band (traded on 2026-11-30)") == {"target_vol", "rebalance_band"}
     assert changed("1% vol target only (band unchanged)") == {"target_vol"}
-    assert changed("0.25% vol target, 0.0625% band (not used)") == {"target_vol", "rebalance_band"}
+    assert changed("0.5% vol target, 0.125% band (traded 2026-12-01 to 12-11)") == {"target_vol", "rebalance_band"}
     assert changed("no ex-dividend step-aside") == {"skip_ex_dividend"}
     assert changed("no drawdown governor") == {"dd_soft", "dd_hard"}
     assert changed("no trend filter (hold all sectors)") == {"use_trend_filter"}

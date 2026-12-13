@@ -156,3 +156,21 @@ ex-date is known a session ahead. No setting changed (fingerprint still
 2026-12-09 planned no orders; replayed with the real feed, the 12-18 decision
 steps aside from all eleven funds for 12-21 and the 12-21 decision buys them
 back. Six tests added (231).
+
+2026-12-13: the equity sleeve was halved and the 30 sessions restarted from
+2026-12-14. `target_vol` went from 0.5% to 0.25% and `rebalance_band` from
+0.125% to 0.0625%; `start_date` is 2026-12-14; version 1.1.0; fingerprint
+`cb0ab0eaf890` (was `71b014db16d8`). No code path changed. The reason is a live
+result and is stated as one: over the nine sessions from 1 to 11 December the
+reserve earned about $97 and the sleeve lost about $107 in a market that fell
+about 3%, leaving the account at -0.010% with a Sharpe ratio of -0.95. The
+0.25% setting has been a row in the published backtest table since before the
+first trade. As on 1 December, a parameter change means a restart, not a
+mid-run change. The first run's records are preserved unedited in
+`live/first_run_2026-12-01_to_2026-12-11/` and its journals stay in
+`live/runs/`. `docs/backtest/` was regenerated under the new settings (the
+former settings are now the row "0.5% vol target, 0.125% band"), and the two
+studies in `research/` are pinned to the settings they were run on, so their
+published results still reproduce exactly. Rehearsed on 2026-12-13 without
+placing orders: the dry run plans four sleeve sells and one reserve buy, and
+the record job starts a new curve from the 11 December close.
