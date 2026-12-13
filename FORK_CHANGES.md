@@ -174,3 +174,11 @@ studies in `research/` are pinned to the settings they were run on, so their
 published results still reproduce exactly. Rehearsed on 2026-12-13 without
 placing orders: the dry run plans four sleeve sells and one reserve buy, and
 the record job starts a new curve from the 11 December close.
+
+Also on 2026-12-13, before the first session of the restarted run: a scheduled
+`paper-trade` run that starts before 15:05 UTC now stands down. GitHub has been
+starting scheduled runs up to a day late (one was created at 14:23 UTC on
+2026-12-02, seven minutes before the open), so a stray run could have traded in
+the first minutes of the next session, on opening prices. The backup clock and
+the three slots from 15:05 UTC are unaffected. Workflow only; one test added
+(232).

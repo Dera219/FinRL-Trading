@@ -57,6 +57,14 @@ jobs:
       - name: Trade
         id: trade
         run: |
+          # GitHub often starts a scheduled run many hours late, so a run meant for one
+          # session can arrive during the next one. The earliest slot is 15:05 UTC; a
+          # scheduled run that starts before that on any day is such a stray. It stands
+          # down, so the strategy never trades in the first minutes after the open.
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%H%M)" -lt 1505 ]; then
+            echo "A late scheduled run from an earlier slot, started before 15:05 UTC: standing down."
+            exit 0
+          fi
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
             python -m src.strategies.defensive_carry.live trade --dry-run
           else

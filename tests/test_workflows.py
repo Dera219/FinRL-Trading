@@ -84,3 +84,14 @@ def test_the_record_job_saves_everything_before_it_can_fail_on_a_problem():
         "Post the status to the log issue (once per session)", "Fail if the report lists a new problem",
     )]
     assert order == sorted(order) and order[-1] == len(steps) - 1
+
+
+def test_a_scheduled_trade_run_that_arrives_before_its_earliest_slot_stands_down():
+    document = load(next(p for p in WORKFLOWS if p.name == "paper-trade.yml"))
+    crons = [entry["cron"] for entry in document[True if True in document else "on"]["schedule"]]
+    earliest = min(int(c.split()[1]) * 100 + int(c.split()[0]) for c in crons)
+    trade = next(step for step in document["jobs"]["trade"]["steps"] if step.get("name") == "Trade")
+    guard, command = trade["run"].split("workflow_dispatch", 1)
+    assert f'-lt {earliest:04d} ]' in guard and '= "schedule" ]' in guard and "exit 0" in guard
+    assert "live trade" in command and "live trade" not in guard
+
