@@ -164,8 +164,9 @@ back. Six tests added (231).
 result and is stated as one: over the nine sessions from 1 to 11 December the
 reserve earned about $97 and the sleeve lost about $107 in a market that fell
 about 3%, leaving the account at -0.010% with a Sharpe ratio of -0.95. The
-0.25% setting has been a row in the published backtest table since before the
-first trade. As on 1 December, a parameter change means a restart, not a
+0.25% setting has been a row in the published backtest table since 30 November
+(added about 25 minutes after that day's first orders, before the 1 December
+start; an earlier version of this entry wrongly said before the first trade). As on 1 December, a parameter change means a restart, not a
 mid-run change. The first run's records are preserved unedited in
 `live/first_run_2026-12-01_to_2026-12-11/` and its journals stay in
 `live/runs/`. `docs/backtest/` was regenerated under the new settings (the
@@ -182,3 +183,13 @@ starting scheduled runs up to a day late (one was created at 14:23 UTC on
 the first minutes of the next session, on opening prices. The backup clock and
 the three slots from 15:05 UTC are unaffected. Workflow only; one test added
 (232).
+
+2026-12-15: documentation corrected after a review of the whole entry; no code,
+setting or workflow changed. The most important correction: the 0.25% setting was
+published about 25 minutes after the first orders of 30 November, not before them.
+Also: lower risk targets improve Sharpe, Sortino and drawdown, but not stability
+in 2017 to 2022; the Sharpe ratio above Treasury bills is now given at the present
+setting (-0.15); passages left behind by the restart were brought up to date; the
+comparison and the trade-data study now state which settings they used. Data, Risk
+management and Results sections were added, and the restart history moved to the end
+of the design document. The README now states the restarts and shows the backtest.

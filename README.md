@@ -9,7 +9,7 @@
 > | A reader's guide for judges: rules matched to evidence, a ten-minute check, the code in plain language | [docs/JUDGES_GUIDE.md](docs/JUDGES_GUIDE.md) |
 > | Design, reasoning and backtest | [docs/DEFENSIVE_CARRY.md](docs/DEFENSIVE_CARRY.md) |
 > | Comparison with the framework's own strategies | [research/comparison/results.md](research/comparison/results.md) |
-> | Study: does market trade data help? (no) | [research/trade_data/results.md](research/trade_data/results.md) |
+> | Study: do four trade-data filters help? (no) | [research/trade_data/results.md](research/trade_data/results.md) |
 > | Strategy code | [src/strategies/defensive_carry/](src/strategies/defensive_carry/) |
 > | Today's status | [live/STATUS.md](live/STATUS.md) |
 > | Daily equity curve | [live/equity_curve.csv](live/equity_curve.csv), [chart](live/equity_curve.png) |
@@ -23,7 +23,22 @@
 > volatility, with a drawdown governor on top. The return comes from carry, not from prediction, and the
 > documentation says exactly how much of the Sharpe ratio that explains.
 >
-> No keys and no network are needed to install, test and lint:
+> **Status.** The scored run began on 14 December 2026; its thirtieth session is 27 January 2027. It was restarted
+> twice, each time to lower risk. The first run (nine sessions, 1 to 11 December) returned -0.010%, and the second
+> cut was a reaction to that. [Both are explained](docs/DEFENSIVE_CARRY.md#history-of-the-run) and the
+> [first run's records](live/first_run_2026-12-01_to_2026-12-11/) are kept.
+>
+> | Backtest | Sharpe at 0% | Max drawdown | Return a year |
+> |---|---|---|---|
+> | Defensive Carry, 2023 to 2026 | 10.19 | 0.19% | 4.65% |
+> | Defensive Carry, 2017 to 2022 | 3.48 | 0.27% | 1.15% |
+> | SPY, price only, 2023 to 2026 | 1.13 | 19.00% | 17.55% |
+>
+> Above the 13-week Treasury bill the 2023 to 2026 Sharpe ratio is -0.15: this is carry, not outperformance.
+>
+> ![Backtest](docs/backtest/equity_curves.png)
+>
+> No keys are needed to install, test and lint (installing downloads packages):
 >
 > ```bash
 > python3.11 -m venv .venv && source .venv/bin/activate
@@ -41,9 +56,12 @@
 > python -m src.strategies.defensive_carry.live trade --dry-run   # plan today's orders, place nothing
 > ```
 >
+> The live equity curve so far:
+>
 > ![Equity curve](live/equity_curve.png)
 >
-> Everything below this box is the upstream FinRL-X README, unchanged.
+> Everything below this box is the upstream FinRL-X README, unchanged. Its own install steps refer to the full
+> framework; `requirements.txt` in this fork installs only what this entry needs.
 
 ---
 

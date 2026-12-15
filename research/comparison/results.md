@@ -7,6 +7,10 @@ in the "Document" column of the last section. Window: equity is 1.0 at the close
 are at the close of 2023-01-03, the last valued close is 2026-11-27
 (980 daily returns, 951 overlapping 30-session windows).
 
+> **Settings.** The Defensive Carry rows here use the settings live from 1 to 11 December 2026: a 0.5% volatility
+> target, fingerprint `71b014db16d8`. The live run has used a 0.25% target since 14 December. At that setting the
+> design document reports a Sharpe ratio of 10.19 and a maximum drawdown of 0.19% for 2023 to 2026.
+
 ## Results
 
 ### Whole window
@@ -200,7 +204,8 @@ here are choices, listed under Assumptions.
     # run the framework's rotation backtest again (it took 1011.0 seconds here, one core)
     python research/comparison/compare.py --rerun-rotation
 
-    # download everything again (market data only; the keys are read from the environment)
+    # download the prices and ex-dates again (the Treasury bill files are not downloaded; they are
+    # yearly CSVs from home.treasury.gov); the keys are read from the environment
     # needs APCA_API_KEY_ID and APCA_API_SECRET_KEY in the environment
     python research/comparison/compare.py --refresh
 
@@ -252,7 +257,7 @@ A `--refresh` on a later day can change the last decimals if the vendor revises 
    BOXX accrues in its price; any distribution it made shows as an ex-date drop in
    the price series used here (`docs/DEFENSIVE_CARRY.md` reports one, in August 2024).
 4. **Defensive Carry** is not reimplemented: the row is `run_backtest` with the
-   packaged `config.yaml`, called once on closes through the session after 2026-11-27.
+   packaged `config.yaml` and its 0.5%-target settings restored (`study_config()`), called once on closes through the session after 2026-11-27.
 5. **Adaptive Rotation, three choices.** (a) Weekly target weights are exactly what
    the framework's runner returned; they are traded in full each week with no
    rebalance band. (b) The runner detects daily stop-losses and removes the position
@@ -295,11 +300,11 @@ A `--refresh` on a later day can change the last decimals if the vendor revises 
 
 ## Checks against docs/DEFENSIVE_CARRY.md
 
-`compare.py` first repeats the document's own headline run (the same
+`compare.py` first repeats the document's 0.5% row, its headline until 13 December (the same
 `run_backtest` call `research.py` makes with `--end 2026-11-25`) and then the window
 used above.
 
-| Figure | Document | This run, document's period | This run, window to 2026-11-27 |
+| Figure | Document, 0.5% row | This run, document's period | This run, window to 2026-11-27 |
 |---|---|---|---|
 | CAGR | 4.66% | 4.66% | 4.66% |
 | Volatility | 0.62% | 0.62% | 0.62% |
@@ -315,11 +320,11 @@ used above.
 
 Findings:
 
-1. **The headline row reproduces.** CAGR, volatility, Sharpe, Sortino, drawdown and
+1. **The document's 0.5% row reproduces.** CAGR, volatility, Sharpe, Sortino, drawdown and
    R2 match the document to the printed precision. Extending the window two sessions
    to 2026-11-27 moves Sharpe from 7.35 to 7.36.
-2. **The Sharpe against 13-week bills does not reproduce exactly.** The document says
-   -0.08 for ours and 0.84 for SPY; with the convention the document describes
+2. **The Sharpe against 13-week bills does not reproduce exactly.** The document
+   then said -0.08 for ours and 0.84 for SPY; with the convention the document describes
    (coupon-equivalent yield accrued over calendar days, here on a 365-day year using
    the previous session's yield) this run gets -0.10 and 0.83 on
    the document's period. Accruing the same yield as 1/252 per session instead gives
@@ -342,5 +347,5 @@ Findings:
    document's row is the raw price curve from the close of 2022-12-30, which also
    includes the first session's return.
 6. Nothing else in the document's 2023 to 2026 headline, reserve or SPY rows was
-   contradicted. The ablation rows, the 2017 to 2022 table, the "Sharpe vs reserve"
-   column and the 4-week bill figure were not recomputed here.
+   contradicted. The ablation rows, the 2017 to 2022 table and the "Sharpe vs reserve"
+   column were not recomputed here.

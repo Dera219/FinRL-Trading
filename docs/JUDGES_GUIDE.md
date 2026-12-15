@@ -18,7 +18,7 @@ The left column quotes the challenge page. The right column says where to look.
 | "Must use official FinRL-Trading framework" | This repository is a fork of it. The strategy is a subclass of the framework's `BaseStrategy` ([strategy.py](../src/strategies/defensive_carry/strategy.py)) and its orders go through the framework's `AlpacaManager` ([execution.py](../src/strategies/defensive_carry/execution.py)). The design document lists exactly which framework parts are used. |
 | "Must connect to Alpaca Paper Trading. No mock data or simulated environments" | The code refuses any broker address other than `paper-api.alpaca.markets`. The equity curve is rebuilt from the broker's own account history twice a day, and every order in [live/trades.csv](../live/trades.csv) carries the broker's order id. |
 | "Asset Universe: U.S. Equities" | Twelve U.S.-listed exchange-traded funds: the eleven Select Sector SPDR funds and BOXX. Alpaca classes all twelve as `us_equity`. The design document discusses this choice under "Is this within the rules, and in their spirit?". |
-| "Min Period: 30 Trading Days" | One continuous run from 14 December 2026 (a first run of nine sessions, 1 to 11 December, was restarted with a smaller equity sleeve and is published in [live/first_run_2026-12-01_to_2026-12-11/](../live/first_run_2026-12-01_to_2026-12-11/); the design document's "Restart on 14 December" gives the reason and the result). [live/equity_curve.csv](../live/equity_curve.csv) has one row per session; [live/STATUS.md](../live/STATUS.md) shows the session count. |
+| "Min Period: 30 Trading Days" | One continuous run from 14 December 2026 (a first run of nine sessions, 1 to 11 December, was restarted with a smaller equity sleeve and is published in [live/first_run_2026-12-01_to_2026-12-11/](../live/first_run_2026-12-01_to_2026-12-11/); the design document's "Restart on 14 December" gives the reason and the result). The thirtieth session is 27 January 2027. [live/equity_curve.csv](../live/equity_curve.csv) has one row per session; [live/STATUS.md](../live/STATUS.md) shows the session count. |
 | "Public GitHub repo, clear requirements.txt" | [requirements.txt](../requirements.txt), plus [requirements-lock.txt](../requirements-lock.txt) with every dependency pinned and hashed. |
 | "Fixed random seeds where applicable" | The strategy draws no random numbers. The seed in [config.yaml](../src/strategies/defensive_carry/config.yaml) is still set in every process, so that no library can introduce randomness. |
 | "Trade logs" | [live/trades.csv](../live/trades.csv), rebuilt from the broker. Each session also has a journal in [live/runs/](../live/runs/) with the prices used, the plan, and the orders. |
@@ -46,20 +46,20 @@ The left column quotes the challenge page. The right column says where to look.
    lists the orders the strategy wanted; the same orders should appear for that
    session in [live/trades.csv](../live/trades.csv).
 5. **Was anything hidden?** [live/STATUS.md](../live/STATUS.md) has a "problems"
-   section. The recording job fails publicly whenever that section is not empty,
+   section. The recording job fails publicly whenever a new problem appears there,
    and each failure is visible in the Actions tab and on issue #1.
 6. **Is the code tested?** The Actions tab shows the `ci` result for every code
    change.
 
 ## 3. The code in plain language
 
-The strategy is about 2,800 lines in twelve files under
+The strategy is about 2,950 lines, described in the thirteen files below, under
 [src/strategies/defensive_carry/](../src/strategies/defensive_carry/). Each file
 opens with a short description of its job.
 
 | File | What it does |
 |---|---|
-| `config.yaml` | Every number the strategy uses, in one place, with a comment on each. |
+| `config.yaml` | Every strategy setting, with a comment on each. A few safety limits, such as the 30% bad-price check, are constants in the code. |
 | `config.py` | Reads those settings, rejects anything out of range, and computes the fingerprint that proves they did not change. |
 | `market_data.py` | Fetches daily prices from Alpaca, adjusts them for stock splits, and looks up ex-dividend dates. |
 | `published_dividends.py` | Adds the fund issuer's published ex-dates to the broker's feed, so a dividend declared late is still stepped around. |
@@ -71,7 +71,7 @@ opens with a short description of its job.
 | `journal.py` | Writes the public record: the trade log, the equity curve, the metrics and the status report. |
 | `metrics.py` | The arithmetic for return, volatility, Sharpe, Sortino, drawdown and stability. |
 | `backtest.py` | Replays the strategy on past prices, one day at a time, using only information available on that day. |
-| `research.py` | Reproduces every backtest figure quoted in the documentation with one command. |
+| `research.py` | Reproduces the two backtest tables in the design document with one command. The comparison and the trade-data study have their own scripts under `research/`. |
 
 What happens on a trading day:
 
@@ -84,16 +84,17 @@ What happens on a trading day:
 5. After the close, a second job reads the account from the broker, rebuilds the
    trade log, equity curve and metrics, and commits them.
 
-If any step fails, the job stops without trading, records why, and the next
-scheduled attempt tries again. Nothing is repaired by hand.
+If a step fails before any order is sent, the job stops, records why, and the next
+scheduled attempt tries again. If only some orders fill, the session is closed and
+the next session corrects the gap. Nothing is repaired by hand.
 
 ## 4. What this entry does not claim
 
 - It does not claim to predict the market. Most of the account sits in a fund
   that earns roughly the Treasury bill rate; a small part follows a simple rule
   on sector funds. The design document says this in its first section.
-- Its Sharpe ratio is high at a 0% risk-free rate and about zero when measured
-  above the Treasury bill rate. Both figures are published.
+- Its Sharpe ratio is high at a 0% risk-free rate and slightly negative (-0.15)
+  when measured above the 13-week Treasury bill. Both figures are published.
 - The framework's own Adaptive Rotation strategy earned far more over the same
-  backtest period, with 46 to 50 times the drawdown. The
+  backtest period, with a maximum drawdown of 18% to 19% against 0.19% here. The
   [comparison](../research/comparison/results.md) shows both sides.

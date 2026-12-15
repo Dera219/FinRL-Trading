@@ -77,8 +77,8 @@ distribution). The sleeve is not there to improve the score. It is there because
 challenge about equities: the sleeve is a real, fully specified equity strategy
 (selection, timing, allocation, two risk overlays) run at a risk level where its
 lack of proven edge cannot do damage. Its cost is published: compare the
-`Defensive Carry` and `reserve alone` rows. Holding only BOXX would have scored
-higher and would have been a savings account, not an entry.
+`Defensive Carry` and `reserve alone` rows. Holding only BOXX would have had the
+higher Sharpe ratio and would have been a savings account, not an entry.
 
 ## What is claimed, and what is not
 
@@ -90,84 +90,29 @@ only the reserve would have earned. That figure is 0.16 for 2023 to 2026 and
 in this repository claims one.
 
 The headline Sharpe ratio is computed against a 0% risk-free rate. Measured
-against the Treasury bill rate it is about zero and slightly negative (the
-figures in this paragraph were computed at the 0.5% setting in force until 11
-December; the present setting sits closer to the reserve alone, which scores
--0.29 against the 13-week bill): about
--0.1 against the 13-week bill over 2023 to 2026 (-0.07 to -0.10 depending on
-how the daily rate is accrued; US Treasury daily bill rates, coupon
-equivalent) and -0.01 against the 4-week bill, because the reserve earns
-slightly less than bills. On that measure a plain holding of SPY scored about
-0.84 over the same period, and the framework's own Adaptive Rotation strategy
-0.89 to 0.97 (see the comparison below). [`live/STATUS.md`](../live/STATUS.md)
+against the 13-week Treasury bill it is slightly negative: **-0.15** over 2023 to
+2026 (-0.11 if the yield is accrued per session and not per calendar day),
+because the reserve earns slightly less than bills. The earlier 0.5% setting
+scored -0.10 on the same calculation and the reserve alone -0.26. These come
+from the committed equity curves and the Treasury's daily bill rates in
+[`research/comparison/data/tbill/`](../research/comparison/data/tbill/). On that
+measure SPY (price only) scored 0.83 over the same period, and the framework's
+own Adaptive Rotation strategy 0.89 to 0.97 (see the comparison below). [`live/STATUS.md`](../live/STATUS.md)
 publishes two figures every day: the Sharpe ratio at 0%, and the Sharpe ratio
 net of the reserve's own return.
 
-## Restart on 1 December
+## Results so far
 
-The scored run starts on **2026-12-01**, not 30 November. This is the whole
-story, so that nobody has to reconstruct it from the commit history.
+The scored run began on **14 December 2026**. Its thirtieth session is **27
+January 2027**. [`live/STATUS.md`](../live/STATUS.md) has the current figures,
+rebuilt from the broker after every session.
 
-- On 30 November the strategy made its first trades with a 1% volatility
-  target: about 5% of the account in seven sector funds, the rest in BOXX. The
-  journal is [`live/runs/2026-11-30.json`](../live/runs/2026-11-30.json).
-- The same day, before that session closed, the target was lowered to 0.5% and
-  the rebalance band was halved with it (0.25% to 0.125% of equity), so that
-  positions half the size are still kept on target. Nothing else changed.
-- The reason was not the day's result: when the decision was made the account
-  had moved about one hundredth of a percent. It was a second look at the argument already made above: every
-  scored measure improves as the sleeve shrinks, so the first choice of 1% had
-  been arbitrary. The backtest table shows the 2%, 1%, 0.5% and 0.25% settings
-  side by side. 0.5% was chosen over 0.25% by judgement: at 0.25% the equity
-  position would be about 1.5% of the account, too small to call a strategy.
-- Changing a parameter during a run would break the rule against intervention,
-  so the 30 sessions were restarted instead. The equity curve's baseline is the
-  close of 30 November, with the positions bought that day. The first run of
-  the new period sells about half the sleeve into the reserve by itself; no
-  order is placed by hand.
-- The configuration fingerprint was `f53e8404a927` on 30 November and is
-  `71b014db16d8` from 1 December. Any later change would show the same way.
-
-## Restart on 14 December
-
-The scored run starts on **2026-12-14**. The nine sessions from 1 to 11
-December are a first run that is published in full and is not the scored run.
-
-- **What happened.** Over those nine sessions the account went from
-  $99,864.61 to $99,854.64 (-0.010%), with a maximum drawdown of 0.039%. The
-  reserve earned about $97. The sector sleeve, about 3.5% of the account, lost
-  about $107 while the market fell about 3% (SPY -3.2% from 27 November to 11
-  December, with a 2.9% fall on 10 December). The sleeve gave back what the
-  reserve earned.
-- **What changed.** On 13 December, a Sunday, the volatility target was
-  halved from 0.5% to 0.25% and the rebalance band with it (0.125% to 0.0625%
-  of equity). The sleeve is now about 1.5% of the account. Nothing else
-  changed: the same funds, the same trend filter, the same weighting, the same
-  governor.
-- **This is a reaction to a result, and it should be read as one.** On 30
-  November the same change was considered and turned down by judgement, as
-  written above: a 1.5% sleeve looked too small to call a strategy. Nine live
-  sessions showed what the backtest table had said all along, that at 0.5% the
-  sleeve's swings were as large as everything the reserve earns. The 0.25%
-  setting is not new: its row has been in the backtest table since before the
-  first trade, and it is better on every scored measure in both periods.
-- **Why a restart.** For the same reason as on 1 December: changing a
-  parameter during a run would break the rule against intervention. The 30
-  sessions start again, and the first run's result is not carried into the
-  scored one in either direction. The equity curve's baseline is the close of
-  11 December, with the positions held then; the first run of the new period
-  sells about half the sleeve into the reserve by itself, and no order is
-  placed by hand.
-- **Where the first run is.** Its equity curve, trade log, metrics and last
-  status report are in
-  [`live/first_run_2026-12-01_to_2026-12-11/`](../live/first_run_2026-12-01_to_2026-12-11/),
-  copied before the restart and not touched since. Its decision journals stay
-  in `live/runs/`.
-- **Fingerprints.** `f53e8404a927` on 30 November, `71b014db16d8` from 1 to 11
-  December, `cb0ab0eaf890` from 14 December. Version 1.1.0.
-- **A reader is entitled to discount a run that was restarted twice.** Both
-  restarts moved in the same direction, toward less risk, and both are on the
-  record with the results that preceded them.
+Two earlier starts are not part of it and are published in full: one day of
+trading on 30 November, and a first run of nine sessions from 1 to 11 December
+that returned -0.010% with a 0.039% maximum drawdown. Each ended with a cut in
+the risk target and a fresh count of 30 sessions. The reasons, including that the
+second cut was a reaction to a live result, are under
+[History of the run](#history-of-the-run).
 
 ## The pipeline
 
@@ -228,6 +173,35 @@ from State Street's 2026 distribution calendar) and steps aside if either
 source lists the date. When the feed lists a distribution near a published
 date, the feed's date is used.
 
+## Data
+
+| Input | Source | Checks before it is used |
+|---|---|---|
+| Daily closes for the twelve funds, about 320 sessions | Alpaca, consolidated tape, unadjusted | The last bar must be the last completed session and no close may be missing in the lookback |
+| Splits | Alpaca corporate actions, applied by this code | Any one-day sector move above 30% after adjustment stops the run as an unhandled split or bad print |
+| Ex-dividend dates | Alpaca corporate actions, plus State Street's published 2026 calendar | If both list a distribution, the broker's date is used |
+| Live prices, positions, equity | Alpaca paper account | A live price more than 5% from the last close stops the run |
+
+Prices are deliberately not adjusted for dividends, because the paper account is
+not paid them. The backtest reads the same source through the same functions.
+
+## Risk management
+
+In the order they act:
+
+1. **Trend filter:** a sector below its 200-day average is not held.
+2. **Concentration:** no fund may exceed 30% of the sleeve.
+3. **Volatility target:** the sleeve is sized to 0.25% annualised account
+   volatility, using the larger of two volatility estimates.
+4. **Hard cap:** the sleeve never exceeds 15% of equity.
+5. **Drawdown governor:** the sleeve target is halved at a 1.0% drawdown and set
+   to zero at 1.5%.
+6. **Order limits:** paper account only, no borrowing, no short sales, no fund
+   outside the list. These are in the table under "Execution and safety".
+
+The largest remaining risk is the reserve itself: about 98% of the account is in
+one fund, and a distribution by it that is not announced in time would be lost.
+
 ## Backtest
 
 The tables below, every variant's daily equity and a chart are committed in
@@ -247,9 +221,11 @@ Method, so the numbers can be judged:
   ex-dividend.
 - The decision for session D sees closes up to D-1 and is assumed to take
   effect at the close of D, one part-day later than the live run trades.
-- Two things differ from live and are not modelled: the live run trades in
-  the morning (about 10:20 in practice) on live prices, and its drawdown governor also sees the account's
-  equity at that moment; the backtest's governor sees equity up to D-1.
+- Three things differ from live and are not modelled. The live run trades in
+  the morning (about 10:20 in practice) on live prices. Its drawdown governor
+  also sees the account's equity at that moment; the backtest's sees equity up
+  to D-1. And the live run adds to the reserve only when idle cash passes a
+  threshold, while the backtest resets the reserve to the exact residual daily.
 - Every trade pays 2 basis points.
 - Prices are split-adjusted from the corporate-actions record and are not
   dividend-adjusted.
@@ -296,7 +272,8 @@ Method, so the numbers can be judged:
 
 How to read this:
 
-- **Lower risk targets do better on every scored measure.** The first row is
+- **Lower risk targets do better on Sharpe, Sortino and drawdown.** Stability (R2)
+  improves too from 2023, but falls slightly in 2017 to 2022. The first row is
   the strategy as configured, at a 0.25% volatility target; the rows marked
   2%, 1% and 0.5% are the same strategy at the targets it has used before.
   From 2023 the Sharpe ratio goes 2.22, 4.30, 7.35, 10.19 as the target falls
@@ -319,19 +296,20 @@ How to read this:
   backtests get overfitted, and its purpose is a long bear market, which
   neither sample contains.
 - **The ex-dividend step-aside is worth little.** It added 0.05% a year from
-  2023 and 0.03% a year before, for about one and a half times the turnover.
+  2023 and 0.03% a year before, for about one and a half to two times the turnover.
   It is kept because its reason is a fact about the venue, not a fitted result.
 - **The sleeve alone is weak.** With cash instead of the reserve the Sharpe
   ratio is 0.4 to 0.7. The reserve is the strategy.
 
-### Trade data does not help
+### Trade-data filters
 
 [`research/trade_data/`](../research/trade_data/results.md) adds four filters
 built from daily trade data (dollar volume, trade count, VWAP) to the trend
-filter, one at a time. None passed a bar written before the results were seen,
-and a plain smaller sleeve of the same size scored as well or better than every
-one of them, so their apparent gains came from holding less. The strategy does
-not use trade data.
+filter, one at a time. None passed a bar written before the results were seen.
+Three of the four scored below a plain sleeve of the same size, so their
+apparent gains came from holding less; the fourth was within noise of it. That is
+a finding about these four filters at one setting each, not about trade data in
+general. The strategy does not use trade data.
 
 ### Against the strategies the framework ships
 
@@ -362,8 +340,9 @@ What it shows, in both directions:
 - The equity strategies made more money: a higher 30-session return than this
   strategy in 60% to 68% of windows, and four to five times the annual return.
 - Above the bill rate every equity row scores higher than this strategy.
-- Holding only the reserve scores higher than this strategy on every 0% measure.
-  The sector sleeve costs score on those measures; it is kept small for that
+- In this comparison (the 0.5% setting) holding only the reserve scores higher
+  than this strategy on every 0% measure. The sector sleeve costs score on those
+  measures; it is kept small for that
   reason and it is the only part that makes trading decisions.
 - At a 10 bp cost the rotation's return falls to 16.3% to 18.6% and its Sharpe to
   0.86 to 0.94; the conclusions above do not change.
@@ -422,14 +401,16 @@ others between about 1 and 24 hours late. A second clock on a separate machine
 ([`deploy/backup_trigger/`](../deploy/backup_trigger/)) therefore starts the
 same workflow fifteen minutes after a slot if GitHub has not. It holds no
 broker keys and makes no decision. In the run so far the backup clock has
-started every run that traded.
+started every run that traded. Because GitHub's late starts can land in the next
+session, a GitHub-scheduled run that begins before 10:05 New York time (15:05
+UTC) stands down without trading, so the strategy never trades at the open.
 
 ### How to check that nobody intervened
 
 The rules require "no manual intervention during execution". A repository
 cannot prove a negative, but it can make intervention visible:
 
-- Every start of the trading job while the market is open and on or after the
+- Every run of the trading job while the market is open and on or after the
   start date, including the ones that stand down because the session is
   already done, appends
   a line to `live/runs/<date>.attempts.jsonl` with its time, outcome, the
@@ -441,8 +422,9 @@ cannot prove a negative, but it can make intervention visible:
   origin and by their time: 10:20, 11:20 or 12:20 New York time, on a slot
   where GitHub's scheduler has not started a run in the previous 45 minutes.
   A start outside those times with the origin `manual` would be a person.
-  Dry runs, and starts that stop because the market is closed or the start
-  date has not arrived, are not logged there; they are in the Actions history.
+  Dry runs, and starts that stop because the market is closed, the start date
+  has not arrived or the start was a stray (see above), are not logged there;
+  they are in the Actions history.
 - Starts made by hand, all of them listed: on 30 November, after the
   parameter change, one dry run of the trading job at 10:55 New York time
   (run 46455820820: orders planned, none placed) and one record job at 11:02
@@ -459,12 +441,14 @@ cannot prove a negative, but it can make intervention visible:
   `live/trades.csv` on every run. Each carries the id
   `dc-<date>-<symbol>-<side>`; an order without one is reported as a problem.
 - Runs before 2026-11-30 were dry runs and installation tests; they placed no
-  orders. The orders of 30 November are in the trade log and are explained
-  under "Restart on 1 December".
+  orders. The orders of 30 November are in the first run's
+  [trade log](../live/first_run_2026-12-01_to_2026-12-11/trades.csv) and are
+  explained under "Restart on 1 December".
 
 ## The public record
 
-Apart from the run journals, every file under [`live/`](../live/) is rebuilt
+Apart from the run journals and the frozen copy of the first run, every file
+under [`live/`](../live/) is rebuilt
 from the broker on each run rather than appended to, so it cannot drift from
 the account.
 
@@ -477,8 +461,9 @@ the account.
 | `metrics.json`, `STATUS.md` | Sharpe, Sortino, volatility, drawdown, stability, and any problems found |
 | `equity_curve.png` | The chart |
 
-The curve starts from the account's equity at the close of 2026-11-30, the
-session before the scored run, and returns are measured from that baseline.
+The curve starts from the account's equity at the close of 2026-12-11
+($99,854.64), the session before the scored run, and returns are measured from
+that baseline.
 The account began 30 November with $99,848.56 in cash. It was not $100,000
 because the paper account had been used for earlier experiments.
 
@@ -505,6 +490,12 @@ because the paper account had been used for earlier experiments.
 - BOXX's record is short, and it could make a distribution. The strategy steps
   aside if the ex-date is published a session ahead; if it is not, the account
   takes the drop.
+- State Street's calendar also marks 2026-12-31 as a *possible* extra
+  distribution by the sector funds. It may not be paid, so it is not in the
+  published-dates file; if it is declared, the run relies on the broker's feed
+  listing it in time.
+- The drawdown governor's 63-session peak starts at the scored run's baseline,
+  so each restart also cleared the drawdown history (0.039% at the last one).
 - A run refuses to trade if any symbol's live price is more than 5% from its
   last close, treating that as bad data. On a day with a genuine 5% gap in a
   sector fund that run places no orders at all; the two later slots try again,
@@ -514,3 +505,75 @@ because the paper account had been used for earlier experiments.
 - GitHub's scheduler is best-effort; that is why there are three attempts and
   a backup clock.
 - The live run trades in the morning (about 10:20) on prices the backtest takes at the close.
+
+## History of the run
+
+### Restart on 1 December
+
+*This restart was itself superseded by the one on 14 December, below.* The 30
+sessions were first due to run from 1 December, not 30 November. This is the
+whole story, so that nobody has to reconstruct it from the commit history.
+
+- On 30 November the strategy made its first trades with a 1% volatility
+  target: about 5% of the account in seven sector funds, the rest in BOXX. The
+  journal is [`live/runs/2026-11-30.json`](../live/runs/2026-11-30.json).
+- The same day, before that session closed, the target was lowered to 0.5% and
+  the rebalance band was halved with it (0.25% to 0.125% of equity), so that
+  positions half the size are still kept on target. Nothing else changed.
+- The reason was not the day's result: when the decision was made the account
+  had moved about one hundredth of a percent. It was a second look at the argument already made above: Sharpe,
+  Sortino and drawdown all improve as the sleeve shrinks, so the first choice
+  of 1% had been arbitrary. The backtest table shows the 2%, 1%, 0.5% and 0.25% settings
+  side by side. 0.5% was chosen over 0.25% by judgement: at 0.25% the equity
+  position would be about 1.5% of the account, too small to call a strategy.
+- Changing a parameter during a run would break the rule against intervention,
+  so the 30 sessions were restarted instead. The equity curve's baseline is the
+  close of 30 November, with the positions bought that day. The first run of
+  the new period sells about half the sleeve into the reserve by itself; no
+  order is placed by hand.
+- The configuration fingerprint was `f53e8404a927` on 30 November and is
+  `71b014db16d8` from 1 December. Any later change would show the same way.
+
+### Restart on 14 December
+
+The scored run starts on **2026-12-14**. The nine sessions from 1 to 11
+December are a first run that is published in full and is not the scored run.
+
+- **What happened.** Over those nine sessions the account went from
+  $99,864.61 to $99,854.64 (-0.010%), with a maximum drawdown of 0.039%. The
+  reserve earned about $97. The sector sleeve, about 3.5% of the account, lost
+  about $107 while the market fell about 3% (SPY -3.2% from 27 November to 11
+  December, with a 2.9% fall on 10 December). The sleeve gave back what the
+  reserve earned.
+- **What changed.** On 13 December, a Sunday, the volatility target was
+  halved from 0.5% to 0.25% and the rebalance band with it (0.125% to 0.0625%
+  of equity). The sleeve is now about 1.5% of the account. Nothing else
+  changed: the same funds, the same trend filter, the same weighting, the same
+  governor.
+- **This is a reaction to a result, and it should be read as one.** On 30
+  November the same change was considered and turned down by judgement, as
+  written above: a 1.5% sleeve looked too small to call a strategy. Nine live
+  sessions showed what the backtest table had said all along, that at 0.5% the
+  sleeve's swings were as large as everything the reserve earns. The 0.25%
+  setting is not new: its row was added to the published backtest table on 30
+  November, about 25 minutes after that day's first orders and before the run
+  that began on 1 December. Sharpe, Sortino and drawdown are better at 0.25% in
+  both periods. Stability (R2) is better from 2023 and worse in 2017 to 2022
+  (0.899 against 0.918).
+- **Why a restart.** For the same reason as on 1 December: changing a
+  parameter during a run would break the rule against intervention. The 30
+  sessions start again, and the first run's result is not carried into the
+  scored one in either direction. The equity curve's baseline is the close of
+  11 December, with the positions held then; the first run of the new period
+  sells about half the sleeve into the reserve by itself, and no order is
+  placed by hand.
+- **Where the first run is.** Its equity curve, trade log, metrics and last
+  status report are in
+  [`live/first_run_2026-12-01_to_2026-12-11/`](../live/first_run_2026-12-01_to_2026-12-11/),
+  copied before the restart and not touched since. Its decision journals stay
+  in `live/runs/`.
+- **Fingerprints.** `f53e8404a927` on 30 November, `71b014db16d8` from 1 to 11
+  December, `cb0ab0eaf890` from 14 December. Version 1.1.0.
+- **A reader is entitled to discount a run that was restarted twice.** Both
+  restarts moved in the same direction, toward less risk, and both are on the
+  record with the results that preceded them.

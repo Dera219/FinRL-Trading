@@ -4,10 +4,13 @@
 top of the strategy's trend filter. None passed the bar written before any
 result was seen ([PASS_BAR.md](PASS_BAR.md)). Each filter also made the stock
 sleeve smaller, and a smaller sleeve on its own (the same strategy with a lower
-volatility target, no filter) did as well or better than every filter.
+volatility target, no filter) did better than three of the four; the fourth,
+"skip abnormal volume", was within noise of it. Only these four filters were
+tested, at one setting each.
 
-This is research only. The live strategy, its settings (fingerprint
-`71b014db16d8`) and its code are unchanged.
+This is research only. It was run on the settings live from 1 to 11 December
+(fingerprint `71b014db16d8`, 0.5% volatility target) and stays pinned to them; the
+live run has used a 0.25% target since 14 December.
 
 ## What was tested
 
