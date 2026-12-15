@@ -16,12 +16,15 @@ fail_under = 90
 [tool.ruff]
 line-length = 120
 target-version = "py311"
-# The lint gate covers the code added for the Defensive Carry strategy.
+# The lint gate covers the code added for the Defensive Carry entry: the strategy,
+# its research scripts, the backup clock and the tests.
 # The upstream FinRL-X modules are left as their authors formatted them.
 include = [
     "src/strategies/defensive_carry/**/*.py",
     "src/utils/logging_utils.py",
     "tests/**/*.py",
+    "research/**/*.py",
+    "deploy/**/*.py",
 ]
 
 [tool.ruff.lint]
@@ -32,3 +35,5 @@ ignore = ["UP006", "UP007", "UP035", "UP045", "B905"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = ["E501"]
+# The backup clock runs on the server's system Python, which may predate datetime.UTC.
+"deploy/**/*.py" = ["UP017"]

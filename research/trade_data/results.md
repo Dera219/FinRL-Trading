@@ -56,6 +56,10 @@ What it shows:
 - The sleeve is about 4% of the account, so no filter on it can move the score
   much. The other 96% sits in the reserve.
 
+The study can find a signal when there is one: a test plants a filter that knows
+the future in synthetic prices and checks that the same harness rewards it
+(`tests/research/test_trade_data_study.py`).
+
 ## Reproduce
 
     # from the repository root, offline, from the committed cache in ./data

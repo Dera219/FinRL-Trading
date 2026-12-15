@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -86,12 +87,44 @@ def test_the_record_job_saves_everything_before_it_can_fail_on_a_problem():
     assert order == sorted(order) and order[-1] == len(steps) - 1
 
 
-def test_a_scheduled_trade_run_that_arrives_before_its_earliest_slot_stands_down():
+@pytest.mark.parametrize(
+    "event, dry_run, utc, expected",
+    [
+        ("schedule", "", "0008", None),
+        ("schedule", "", "0905", None),  # a leading zero must not be read as octal
+        ("schedule", "", "1432", None),  # two minutes after the open
+        ("schedule", "", "1504", None),
+        ("schedule", "", "1505", "live trade"),
+        ("schedule", "", "1705", "live trade"),
+        ("workflow_dispatch", "false", "1432", "live trade"),  # the rule is for GitHub's scheduler only
+        ("workflow_dispatch", "true", "1520", "live trade --dry-run"),
+    ],
+)
+def test_the_trade_step_runs_the_right_command_at_each_time(tmp_path, event, dry_run, utc, expected):
+    """Runs the step's real shell script, with stand-ins for ``date`` and ``python``."""
     document = load(next(p for p in WORKFLOWS if p.name == "paper-trade.yml"))
-    crons = [entry["cron"] for entry in document[True if True in document else "on"]["schedule"]]
-    earliest = min(int(c.split()[1]) * 100 + int(c.split()[0]) for c in crons)
-    trade = next(step for step in document["jobs"]["trade"]["steps"] if step.get("name") == "Trade")
-    guard, command = trade["run"].split("workflow_dispatch", 1)
-    assert f'-lt {earliest:04d} ]' in guard and '= "schedule" ]' in guard and "exit 0" in guard
-    assert "live trade" in command and "live trade" not in guard
+    script = next(step for step in document["jobs"]["trade"]["steps"] if step.get("name") == "Trade")["run"]
+    script = script.replace("${{ github.event_name }}", event).replace("${{ inputs.dry_run }}", dry_run)
+    assert "${{" not in script
+    for name, body in {"date": f"echo {utc}", "python": 'echo "RAN $*"'}.items():
+        stand_in = tmp_path / name
+        stand_in.write_text(f"#!/bin/sh\n{body}\n")
+        stand_in.chmod(0o755)
+    result = subprocess.run(
+        ["bash", "-e", "-c", script],
+        env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, capture_output=True, text=True, timeout=20, check=False,
+    )
+    assert result.returncode == 0 and not result.stderr
+    ran = [line for line in result.stdout.splitlines() if line.startswith("RAN ")]
+    if expected is None:
+        assert not ran and "standing down" in result.stdout
+    else:
+        assert len(ran) == 1 and ran[0].endswith(expected)
 
+
+def test_the_stand_down_time_is_the_earliest_scheduled_slot():
+    document = load(next(p for p in WORKFLOWS if p.name == "paper-trade.yml"))
+    slots = [entry["cron"].split() for entry in document["on"]["schedule"]]
+    earliest = min(int(hour) * 100 + int(minute) for minute, hour, *_ in slots)
+    trade = next(step for step in document["jobs"]["trade"]["steps"] if step.get("name") == "Trade")
+    assert f"-lt {earliest:04d} ]" in trade["run"]

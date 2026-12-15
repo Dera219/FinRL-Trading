@@ -193,3 +193,8 @@ setting (-0.15); passages left behind by the restart were brought up to date; th
 comparison and the trade-data study now state which settings they used. Data, Risk
 management and Results sections were added, and the restart history moved to the end
 of the design document. The README now states the restarts and shows the backtest.
+
+Also on 2026-12-15: tests were added for the two research scripts, and the lint
+check now covers `research/` and `deploy/`. The test of the early-start rule now runs
+the trade step's real shell script at sample times. 257 tests. No strategy code,
+research code, setting or workflow changed.
