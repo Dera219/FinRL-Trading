@@ -4,9 +4,9 @@ Session 1 of 30. Strategy `defensive_carry` v1.1.0, config `cb0ab0eaf890`.
 
 | | |
 |---|---|
-| Equity | $99,883.08 (provisional) |
-| Day | +0.028% |
-| Since start | +0.028% (from $99,854.64) |
+| Equity | $99,871.62 |
+| Day | +0.017% |
+| Since start | +0.017% (from $99,854.64) |
 | Drawdown now / max | 0.000% / 0.000% |
 | Sharpe (0% risk-free) | n/a |
 | Sharpe (net of the reserve's yield) | n/a |
@@ -22,17 +22,16 @@ None.
 
 ## Last trading run
 
-2026-12-14: **traded** (5 orders filled)
-Sleeve 1.36% of equity, sleeve volatility estimate 16.5%, drawdown governor normal.
+2026-12-15: **traded** (2 orders filled)
+Sleeve 0.86% of equity, sleeve volatility estimate 17.5%, drawdown governor normal.
 
 ## Positions
 
 | Symbol | Quantity | Value | Weight |
 |---|---:|---:|---:|
-| BOXX | 823.1389 | $98,332.17 | 98.45% |
-| XLV | 2.5247 | $452.00 | 0.45% |
-| XLP | 5.0684 | $451.34 | 0.45% |
-| XLF | 8.3189 | $447.98 | 0.45% |
+| BOXX | 826.8443 | $98,762.41 | 98.89% |
+| XLP | 5.0684 | $449.87 | 0.45% |
+| XLV | 2.5247 | $446.55 | 0.45% |
 
 ## Orders on 2026-12-14
 
