@@ -1,0 +1,173 @@
+{
+  "account_after": {
+    "cash": 199.69,
+    "equity": 99863.91,
+    "positions": {
+      "BOXX": 826.844277,
+      "XLP": 5.068418,
+      "XLV": 2.524743
+    }
+  },
+  "account_before": {
+    "cash": 199.53,
+    "equity": 99864.01,
+    "positions": {
+      "BOXX": 823.138884,
+      "XLF": 8.318873,
+      "XLP": 5.068418,
+      "XLV": 2.524743
+    }
+  },
+  "code_revision": "f403b4773e18763ed768fe446bd8ad4b3f4130b5",
+  "config_fingerprint": "cb0ab0eaf890ae553a4e34fbe50a02bdcf3d39d72ed8f3e3c042bbfc73ad6061",
+  "decision": {
+    "as_of": "2026-12-14",
+    "blocked": [],
+    "drawdown": 7.6e-05,
+    "drawdown_level": "normal",
+    "eligible": {
+      "XLB": false,
+      "XLC": false,
+      "XLE": false,
+      "XLF": false,
+      "XLI": false,
+      "XLK": false,
+      "XLP": true,
+      "XLRE": false,
+      "XLU": false,
+      "XLV": true,
+      "XLY": false
+    },
+    "estimated_vol": 0.175212,
+    "sleeve_fraction": 0.008561,
+    "sleeve_weights": {
+      "XLB": 0.0,
+      "XLC": 0.0,
+      "XLE": 0.0,
+      "XLF": 0.0,
+      "XLI": 0.0,
+      "XLK": 0.0,
+      "XLP": 0.3,
+      "XLRE": 0.0,
+      "XLU": 0.0,
+      "XLV": 0.3,
+      "XLY": 0.0
+    },
+    "vol_fraction": 0.014268,
+    "weights": {
+      "BOXX": 0.989439,
+      "XLB": 0.0,
+      "XLC": 0.0,
+      "XLE": 0.0,
+      "XLF": 0.0,
+      "XLI": 0.0,
+      "XLK": 0.0,
+      "XLP": 0.004281,
+      "XLRE": 0.0,
+      "XLU": 0.0,
+      "XLV": 0.004281,
+      "XLY": 0.0
+    }
+  },
+  "dry_run": false,
+  "message": "2 orders filled",
+  "orders": [
+    {
+      "est_notional": 442.81,
+      "est_price": 53.23,
+      "filled_avg_price": 53.224373,
+      "filled_qty": 8.318873,
+      "order_id": "f8058a5b-9fc6-4355-a757-62d60a672394",
+      "qty": 8.318873,
+      "reason": "exit",
+      "side": "sell",
+      "status": "filled",
+      "symbol": "XLF"
+    },
+    {
+      "est_notional": 442.57,
+      "est_price": 119.44,
+      "filled_avg_price": 119.45,
+      "filled_qty": 3.705393,
+      "order_id": "6f5952c0-2cc7-497e-8f6a-101aff502e10",
+      "qty": 3.705393,
+      "reason": "sweep",
+      "side": "buy",
+      "status": "filled",
+      "symbol": "BOXX"
+    }
+  ],
+  "plan": [
+    {
+      "est_notional": 442.81,
+      "est_price": 53.23,
+      "qty": 8.318873,
+      "reason": "exit",
+      "side": "sell",
+      "symbol": "XLF"
+    },
+    {
+      "est_notional": 442.62,
+      "est_price": 119.44,
+      "qty": 3.705756,
+      "reason": "sweep",
+      "side": "buy",
+      "symbol": "BOXX"
+    }
+  ],
+  "prices": {
+    "BOXX": 119.44,
+    "XLF": 53.23,
+    "XLP": 88.83,
+    "XLV": 177.19
+  },
+  "published_ex_dates_used": {
+    "XLB": [
+      "2026-12-21"
+    ],
+    "XLC": [
+      "2026-12-21"
+    ],
+    "XLE": [
+      "2026-12-21"
+    ],
+    "XLF": [
+      "2026-12-21"
+    ],
+    "XLI": [
+      "2026-12-21"
+    ],
+    "XLK": [
+      "2026-12-21"
+    ],
+    "XLP": [
+      "2026-12-21"
+    ],
+    "XLRE": [
+      "2026-12-21"
+    ],
+    "XLU": [
+      "2026-12-21"
+    ],
+    "XLV": [
+      "2026-12-21"
+    ],
+    "XLY": [
+      "2026-12-21"
+    ]
+  },
+  "run_at": "2026-12-15T15:21:00Z",
+  "seed": 20261130,
+  "session": "2026-12-15",
+  "started_by": {
+    "actor": "Dera219",
+    "event": "workflow_dispatch",
+    "origin": "backup-timer",
+    "run_attempt": "1",
+    "run_id": "49574518224",
+    "workflow": "paper-trade"
+  },
+  "status": "traded",
+  "strategy": "defensive_carry",
+  "version": "1.1.0"
+}
