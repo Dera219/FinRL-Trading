@@ -29,9 +29,9 @@ Sleeve 0.86% of equity, sleeve volatility estimate 17.5%, drawdown governor norm
 
 | Symbol | Quantity | Value | Weight |
 |---|---:|---:|---:|
-| BOXX | 826.8443 | $98,774.49 | 98.92% |
-| XLV | 2.5247 | $444.86 | 0.45% |
-| XLP | 5.0684 | $444.65 | 0.45% |
+| BOXX | 826.8443 | $98,766.55 | 98.91% |
+| XLP | 5.0684 | $443.18 | 0.44% |
+| XLV | 2.5247 | $440.57 | 0.44% |
 
 ## Orders on 2026-12-15
 
