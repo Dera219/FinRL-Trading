@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import dataclasses
-
 import numpy as np
 import pandas as pd
 import pytest
@@ -103,11 +101,3 @@ def test_verdicts_pass_only_what_clears_the_bar(study):
     assert "FAIL (1 of 16" in outcome["short"] and "Sharpe 2.05 vs 2.0" in outcome["short"]
     assert "max DD 0.41%" in outcome["deeper"]
     assert "FAIL" in outcome["equal"]
-
-
-def test_the_study_is_pinned_and_refuses_to_run_on_other_settings(study, monkeypatch):
-    assert study.study_config().fingerprint().startswith("71b014db16d8")
-    changed = dataclasses.replace(study.load_config(None), trend_window=150)
-    monkeypatch.setattr(study, "load_config", lambda _path: changed)
-    with pytest.raises(SystemExit, match="no longer match"):
-        study.study_config()

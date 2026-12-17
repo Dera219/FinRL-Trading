@@ -32,7 +32,6 @@ sys.dont_write_bytecode = True
 
 import argparse
 import contextlib
-import dataclasses
 import io
 import json
 import os
@@ -42,7 +41,7 @@ import time
 import traceback
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
@@ -57,13 +56,10 @@ TBILL_DIR = DATA / "tbill"
 sys.path.insert(0, str(REPO))  # `src.strategies...` (our strategy, the rotation runner)
 sys.path.insert(1, str(REPO / "src"))  # `strategies...` (how tsmomsignal.py imports its siblings)
 
+from research.shared import daily_bars, market_data_client, study_config  # noqa: E402
 from src.strategies.defensive_carry import metrics as dc_metrics  # noqa: E402
 from src.strategies.defensive_carry.backtest import run_backtest  # noqa: E402
-from src.strategies.defensive_carry.config import load_config  # noqa: E402
-from src.strategies.defensive_carry.market_data import (  # noqa: E402
-    AlpacaDataClient,
-    assert_no_price_cliffs,
-)
+from src.strategies.defensive_carry.market_data import assert_no_price_cliffs  # noqa: E402
 from src.strategies.defensive_carry.strategy import DefensiveCarryStrategy  # noqa: E402
 
 WINDOW_START = date(2023, 1, 3)  # first session of the window
@@ -79,33 +75,12 @@ AR_BACKTEST_START = "2022-12-30"  # a Friday: the decision executed on the first
 SECTORS = ["XLB", "XLC", "XLE", "XLF", "XLI", "XLK", "XLP", "XLRE", "XLU", "XLV", "XLY"]
 
 
-def study_config():
-    """The settings this comparison was run on (fingerprint 71b014db16d8, live 2026-12-01 to 12-11).
-
-    The live configuration has changed since; pinning the study's settings keeps
-    its published results reproducible.
-    """
-    config = dataclasses.replace(
-        load_config(None), target_vol=0.005, rebalance_band=0.00125, start_date="2026-12-01", version="1.0.0"
-    )
-    if not config.fingerprint().startswith("71b014db16d8"):
-        raise SystemExit("the comparison's pinned settings no longer match fingerprint 71b014db16d8")
-    return config
-
 OURS = "Defensive Carry (ours)"
 
 
 # --------------------------------------------------------------------------- #
 # Data
 # --------------------------------------------------------------------------- #
-def _alpaca_client() -> AlpacaDataClient:
-    key = os.environ.get("APCA_API_KEY_ID") or os.environ.get("APCA_API_KEY")
-    secret = os.environ.get("APCA_API_SECRET_KEY") or os.environ.get("APCA_API_SECRET")
-    if not key or not secret:
-        raise SystemExit("No cache and no Alpaca market-data keys in the environment; see the module docstring.")
-    return AlpacaDataClient(key, secret, feed="sip")
-
-
 def download_defensive_carry_data() -> None:
     """Exactly what research.py loads for the design document, through FETCH_END."""
     from src.strategies.defensive_carry.research import load_research_data
@@ -122,26 +97,10 @@ def download_rotation_bars(symbols: Sequence[str]) -> None:
     The framework's own downloader (deploy.sh) uses yfinance with auto_adjust=False,
     whose `close` is likewise split-adjusted and not dividend-adjusted.
     """
-    client = _alpaca_client()
+    client = market_data_client()
     rows: Dict[str, list] = {s: [] for s in symbols}
-    params = {
-        "symbols": ",".join(symbols),
-        "timeframe": "1Day",
-        "start": AR_DATA_START.isoformat(),
-        "end": FETCH_END.isoformat(),
-        "adjustment": "raw",
-        "feed": "sip",
-        "limit": 10000,
-    }
-    while True:
-        payload = client._get("/v2/stocks/bars", params)
-        for symbol, bars in (payload.get("bars") or {}).items():
-            for bar in bars or []:
-                rows[symbol].append((str(bar["t"])[:10], bar["o"], bar["h"], bar["l"], bar["c"], bar["v"]))
-        token = payload.get("next_page_token")
-        if not token:
-            break
-        params["page_token"] = token
+    for symbol, bar in daily_bars(client, symbols, AR_DATA_START, FETCH_END):
+        rows[symbol].append((str(bar["t"])[:10], bar["o"], bar["h"], bar["l"], bar["c"], bar["v"]))
     splits = client.fetch_splits(list(symbols), AR_DATA_START, FETCH_END)
     for symbol in symbols:
         frame = pd.DataFrame(rows[symbol], columns=["date", "open", "high", "low", "close", "volume"])
@@ -204,8 +163,8 @@ def rotation_symbols() -> List[str]:
     return sorted(symbols)
 
 
-def ensure_data(refresh: bool) -> Dict[str, str]:
-    for folder in (DATA, AR_DAILY, TBILL_DIR, OUT):
+def ensure_data(refresh: bool, out: Path = OUT) -> Dict[str, str]:
+    for folder in (DATA, AR_DAILY, TBILL_DIR, out):
         folder.mkdir(parents=True, exist_ok=True)
     meta_path = DATA / "meta.json"
     if refresh or not meta_path.exists():
@@ -259,13 +218,15 @@ def load_tbill_13w() -> pd.Series:
 Instruction = Tuple[str, object]  # ("target", {symbol: weight}) or ("zero", [symbols])
 
 
-def simulate(closes: pd.DataFrame, instructions: Dict[pd.Timestamp, List[Instruction]]) -> Tuple[pd.Series, float]:
+def simulate(
+    closes: pd.DataFrame, instructions: Dict[pd.Timestamp, List[Instruction]], cost_bps: float = COST_BPS
+) -> Tuple[pd.Series, float]:
     """Daily equity for a list of dated instructions. Returns (equity, annual turnover).
 
     Same conventions as defensive_carry.backtest.run_backtest: an instruction that
     uses information up to date d is carried out at the close of the first session
     after d, earns close-to-close returns from the session after that, and pays
-    COST_BPS on the notional traded. Weights drift between instructions. Whatever
+    ``cost_bps`` on the notional traded. Weights drift between instructions. Whatever
     is not allocated is cash and earns nothing (idle cash earns nothing on an
     Alpaca paper account). Equity is 1.0 at the close of the session before
     WINDOW_START.
@@ -312,7 +273,7 @@ def simulate(closes: pd.DataFrame, instructions: Dict[pd.Timestamp, List[Instruc
             if new_held.sum() > 1.0 + 1e-9 or (new_held < 0).any():
                 raise ValueError(f"weights out of range on {session.date()}")
             traded = float((new_held - held).abs().sum())
-            equity_value *= 1.0 - traded * COST_BPS / 1e4
+            equity_value *= 1.0 - traded * cost_bps / 1e4
             traded_total += traded
             held = new_held
         points[session] = equity_value
@@ -331,24 +292,24 @@ def month_end_info_dates(sessions: pd.DatetimeIndex) -> List[pd.Timestamp]:
 # --------------------------------------------------------------------------- #
 # Strategies
 # --------------------------------------------------------------------------- #
-def run_defensive_carry(closes: pd.DataFrame, ex_dates, end: date):
+def run_defensive_carry(closes: pd.DataFrame, ex_dates, end: date, cost_bps: float = COST_BPS):
     """Our strategy through the existing backtest. Equity ends on `end`."""
     position = int(closes.index.searchsorted(pd.Timestamp(end)))
     segment = closes.iloc[: position + 2]  # run_backtest needs one session after the last one it values
     result = run_backtest(
-        DefensiveCarryStrategy(study_config()), segment, ex_dates=ex_dates, cost_bps=COST_BPS, start=WINDOW_START
+        DefensiveCarryStrategy(study_config()), segment, ex_dates=ex_dates, cost_bps=cost_bps, start=WINDOW_START
     )
     return result.equity.loc[: pd.Timestamp(end)], result
 
 
-def run_adaptive_rotation(rerun: bool) -> Dict[str, object]:
+def run_adaptive_rotation(rerun: bool, out: Path = OUT) -> Dict[str, object]:
     """The framework's own run_backtest, unmodified config, from the cached CSVs.
 
     The runner takes several minutes (it recomputes rolling statistics over the whole
-    history on every session), so what it produced is kept in ./out/ar_run/rotation_result.json
+    history on every session), so what it produced is kept in <out>/ar_run/rotation_result.json
     and reused unless --rerun-rotation or --refresh is given.
     """
-    run_dir = OUT / "ar_run"
+    run_dir = out / "ar_run"
     run_dir.mkdir(parents=True, exist_ok=True)
     log_path = run_dir / "runner_stdout.log"
     cache_path = run_dir / "rotation_result.json"
@@ -404,9 +365,10 @@ def run_adaptive_rotation(rerun: bool) -> Dict[str, object]:
         "seconds": time.time() - started,
         "log": "out/ar_run/runner_stdout.log",
     }
-    if error is None:
-        cache_path.write_text(json.dumps(saved, indent=1))
-    return run_adaptive_rotation(rerun=False) if error is None else {**saved, "weekly": {}, "stops": [], "fast": []}
+    if error is not None:
+        return {**saved, "weekly": {}, "stops": [], "fast": []}
+    cache_path.write_text(json.dumps(saved, indent=1))
+    return run_adaptive_rotation(rerun=False, out=out)
 
 
 def tsmom_signals(closes: pd.DataFrame) -> Dict[str, object]:
@@ -564,8 +526,17 @@ def markdown(headers: Sequence[str], rows: Sequence[Sequence[str]]) -> str:
     return "\n".join(lines)
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
-    global COST_BPS, OUT
+# --------------------------------------------------------------------------- #
+# The comparison, step by step. Each step returns its curves, the text for the
+# table's last column, and the facts results.md quotes.
+# --------------------------------------------------------------------------- #
+class Step(NamedTuple):
+    curves: Dict[str, pd.Series]
+    remarks: Dict[str, str]
+    facts: Dict[str, object]
+
+
+def parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--refresh", action="store_true", help="download the market data again")
     parser.add_argument("--rerun-rotation", action="store_true", help="run the framework's rotation backtest again")
@@ -575,28 +546,26 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         default=COST_BPS,
         help="trading cost in basis points of notional; any value but the default writes ./out_cost<N>/ only",
     )
-    args = parser.parse_args(argv)
+    return parser.parse_args(argv)
 
-    sensitivity = args.cost_bps != COST_BPS
-    rotation_cache = OUT / "ar_run" / "rotation_result.json"
-    if sensitivity:
-        COST_BPS = args.cost_bps
-        OUT = HERE / f"out_cost{args.cost_bps:g}"
-        (OUT / "ar_run").mkdir(parents=True, exist_ok=True)
-        if rotation_cache.exists() and not args.rerun_rotation:
-            for name in ("rotation_result.json", "runner_stdout.log"):
-                shutil.copy2(rotation_cache.parent / name, OUT / "ar_run" / name)
 
-    meta = ensure_data(args.refresh)
-    dc_closes, ex_dates = load_dc_data()
-    ar_closes = load_rotation_closes()
-    rates = load_tbill_13w()
-    notes: Dict[str, object] = {"downloaded_utc": meta["downloaded_utc"]}
+def output_folder(cost_bps: float, rerun_rotation: bool) -> Path:
+    """./out for the default cost; a folder of its own, seeded with the rotation run, for any other."""
+    if cost_bps == COST_BPS:
+        return OUT
+    out = HERE / f"out_cost{cost_bps:g}"
+    (out / "ar_run").mkdir(parents=True, exist_ok=True)
+    cached = OUT / "ar_run"
+    if (cached / "rotation_result.json").exists() and not rerun_rotation:
+        for name in ("rotation_result.json", "runner_stdout.log"):
+            shutil.copy2(cached / name, out / "ar_run" / name)
+    return out
 
-    # One price table for the simulator. Symbols present in both downloads must agree.
+
+def join_prices(dc_closes: pd.DataFrame, ar_closes: pd.DataFrame) -> Tuple[pd.DataFrame, Dict[str, object]]:
+    """One price table for the simulator. Symbols present in both downloads must agree."""
     shared = [c for c in ar_closes.columns if c in dc_closes.columns]
     gap = (ar_closes[shared].reindex(dc_closes.index) / dc_closes[shared] - 1.0).abs().max().max()
-    notes["max_gap_between_downloads"] = float(gap)
     if not gap < 1e-9:
         raise SystemExit(f"the two downloads disagree on shared symbols (max relative gap {gap})")
     closes = dc_closes.join(ar_closes.drop(columns=shared), how="left")
@@ -605,61 +574,85 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     # (NVDA closed +31.5% on 2026-11-23 after -14.0% the session before, with matching
     # open/high/low), so for the rotation universe the test is: no one-day fall of 30%
     # or more (an unadjusted 3-for-2 split is -33%) and no rise of 45% or more.
-    etfs = [c for c in dc_closes.columns if c != "BOXX"]
-    assert_no_price_cliffs(closes.loc[pd.Timestamp(AR_DATA_START) :], etfs)
-    moves = closes.loc[pd.Timestamp(AR_DATA_START) :].pct_change(fill_method=None)
+    recent = closes.loc[pd.Timestamp(AR_DATA_START) :]
+    assert_no_price_cliffs(recent, [c for c in dc_closes.columns if c != "BOXX"])
+    moves = recent.pct_change(fill_method=None)
     suspect = moves[(moves <= -0.30) | (moves >= 0.45)].stack().dropna()
     if len(suspect):
         raise SystemExit(f"possible unadjusted corporate action:\n{suspect}")
     largest = moves.abs().stack().dropna().sort_values(ascending=False).head(3)
-    notes["largest_one_day_moves"] = [
-        f"{sym} {moves.loc[day, sym]:+.1%} on {day.date()}" for (day, sym) in largest.index
-    ]
-    sessions = closes.index
-    prior = sessions[int(sessions.searchsorted(pd.Timestamp(WINDOW_START))) - 1]
-
-    curves: Dict[str, pd.Series] = {}
-    extra: Dict[str, str] = {}
-
-    # a. Defensive Carry, through its own backtest.
-    ours, ours_result = run_defensive_carry(dc_closes, ex_dates, WINDOW_END)
-    curves[OURS] = ours
-    in_window = ours_result.sleeve_fraction.loc[: pd.Timestamp(WINDOW_END)]
-    ours_turnover = ours_result.turnover.loc[: pd.Timestamp(WINDOW_END)].sum() / (len(in_window) / 252)
-    extra[OURS] = f"sleeve avg {in_window.mean():.1%}, turnover {ours_turnover:.1f}x/yr"
-
-    # Check against the design document: same call research.py makes with --end 2026-11-25.
-    doc_closes = dc_closes.loc[: pd.Timestamp(DOC_END)]
-    doc_result = run_backtest(
-        DefensiveCarryStrategy(study_config()), doc_closes, ex_dates=ex_dates, start=WINDOW_START
-    )
-    doc_summary = dc_metrics.summarise(doc_result.equity)
-    doc_returns = dc_metrics.daily_returns(doc_result.equity)
-    seg = doc_closes.loc[prior:]
-    notes["doc_check"] = {
-        "equity_first": str(doc_result.equity.index[0].date()),
-        "equity_last": str(doc_result.equity.index[-1].date()),
-        "cagr": float((doc_result.equity.iloc[-1]) ** (252.0 / len(doc_returns)) - 1.0),
-        "vol": doc_summary.annualised_volatility,
-        "sharpe": doc_summary.sharpe,
-        "sortino": doc_summary.sortino,
-        "maxdd": doc_summary.max_drawdown,
-        "r2": doc_summary.stability_r2,
-        "boxx_raw": {
-            k: v
-            for k, v in dc_metrics.summarise(seg["BOXX"] / seg["BOXX"].iloc[0]).to_dict().items()
-            if k in ("annualised_volatility", "sharpe", "max_drawdown")
-        },
-        "spy_raw": {
-            k: v
-            for k, v in dc_metrics.summarise(seg["SPY"] / seg["SPY"].iloc[0]).to_dict().items()
-            if k in ("annualised_volatility", "sharpe", "max_drawdown")
-        },
+    return closes, {
+        "max_gap_between_downloads": float(gap),
+        "largest_one_day_moves": [
+            f"{sym} {moves.loc[day, sym]:+.1%} on {day.date()}" for (day, sym) in largest.index
+        ],
     }
 
-    # b. Adaptive Rotation v1.2.2 through the framework's runner.
-    rotation = run_adaptive_rotation(rerun=args.refresh or args.rerun_rotation)
-    notes["rotation"] = {
+
+def defensive_carry_step(dc_closes: pd.DataFrame, ex_dates, cost_bps: float) -> Step:
+    """Our strategy, through its own backtest."""
+    equity, result = run_defensive_carry(dc_closes, ex_dates, WINDOW_END, cost_bps)
+    sleeve = result.sleeve_fraction.loc[: pd.Timestamp(WINDOW_END)]
+    turnover = result.turnover.loc[: pd.Timestamp(WINDOW_END)].sum() / (len(sleeve) / 252)
+    return Step({OURS: equity}, {OURS: f"sleeve avg {sleeve.mean():.1%}, turnover {turnover:.1f}x/yr"}, {})
+
+
+def design_document_check(
+    dc_closes: pd.DataFrame, ex_dates, prior: pd.Timestamp, rates: pd.Series
+) -> Dict[str, object]:
+    """The design document's own period and call (research.py with --end 2026-11-25), measured again."""
+    closes = dc_closes.loc[: pd.Timestamp(DOC_END)]
+    equity = run_backtest(
+        DefensiveCarryStrategy(study_config()), closes, ex_dates=ex_dates, start=WINDOW_START
+    ).equity
+    summary = dc_metrics.summarise(equity)
+    returns = dc_metrics.daily_returns(equity)
+    segment = closes.loc[prior:]
+    boxx, spy = (segment[symbol] / segment[symbol].iloc[0] for symbol in ("BOXX", "SPY"))
+
+    def raw(curve: pd.Series) -> Dict[str, object]:
+        figures = dc_metrics.summarise(curve).to_dict()
+        return {k: v for k, v in figures.items() if k in ("annualised_volatility", "sharpe", "max_drawdown")}
+
+    bill = tbill_daily(segment.index, rates)
+    flat = rates.reindex(rates.index.union(closes.index)).ffill().bfill().reindex(equity.index).shift(1) / 100.0 / 252.0
+    flat_excess = (returns - flat).dropna()
+    return {
+        "equity_first": str(equity.index[0].date()),
+        "equity_last": str(equity.index[-1].date()),
+        "cagr": float(equity.iloc[-1] ** (252.0 / len(returns)) - 1.0),
+        "vol": summary.annualised_volatility,
+        "sharpe": summary.sharpe,
+        "sortino": summary.sortino,
+        "maxdd": summary.max_drawdown,
+        "r2": summary.stability_r2,
+        "boxx_raw": raw(boxx),
+        "spy_raw": raw(spy),
+        "ours_full": measure(equity, bill),
+        "boxx_full": measure(boxx, bill),
+        "spy_full": measure(spy, bill),
+        "ours_tbill_flat252": float(flat_excess.mean() / flat_excess.std(ddof=1) * np.sqrt(252)),
+    }
+
+
+def rotation_own_report(log: str) -> Dict[str, str]:
+    """The figures the framework's runner prints about itself."""
+    own = {}
+    for name, pattern in (
+        ("ann_return", r"Annualized Return\s+(-?[\d.]+)%"),
+        ("ann_vol", r"Annualized Volatility\s+(-?[\d.]+)%"),
+        ("sharpe", r"Sharpe Ratio\s+(-?[\d.]+)"),
+        ("maxdd", r"Max Drawdown\s+(-?[\d.]+)%"),
+    ):
+        found = re.search(pattern, log)
+        own[name] = found.group(1) if found else "not found"
+    return own
+
+
+def rotation_step(closes: pd.DataFrame, rerun: bool, out: Path, cost_bps: float) -> Step:
+    """Adaptive Rotation v1.2.2 through the framework's runner, with and without its stop-losses."""
+    rotation = run_adaptive_rotation(rerun, out)
+    facts: Dict[str, object] = {
         "error": rotation["error"],
         "seconds": round(rotation["seconds"], 1),
         "weekly_decisions": len(rotation["weekly"]),
@@ -670,111 +663,140 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "regimes": rotation["regimes"],
         "log": rotation["log"],
     }
+    curves, remarks = {}, {}
     if rotation["error"] is None and rotation["weekly"]:
         weekly = {d: [("target", w)] for d, w in rotation["weekly"].items()}
         with_stops = {d: list(v) for d, v in weekly.items()}
         for stop_date, names in rotation["stops"]:
             with_stops.setdefault(stop_date, []).append(("zero", names))
-        label_stops = "Adaptive Rotation v1.2.2 (weekly weights + daily stop-loss exits)"
-        label_weekly = "Adaptive Rotation v1.2.2 (weekly weights only)"
-        curves[label_stops], turn = simulate(closes, with_stops)
-        extra[label_stops] = f"turnover {turn:.1f}x/yr, {len(rotation['stops'])} stop-loss days"
-        curves[label_weekly], turn = simulate(closes, weekly)
-        extra[label_weekly] = f"turnover {turn:.1f}x/yr"
+        label = "Adaptive Rotation v1.2.2 (weekly weights + daily stop-loss exits)"
+        curves[label], turnover = simulate(closes, with_stops, cost_bps)
+        remarks[label] = f"turnover {turnover:.1f}x/yr, {len(rotation['stops'])} stop-loss days"
+        label = "Adaptive Rotation v1.2.2 (weekly weights only)"
+        curves[label], turnover = simulate(closes, weekly, cost_bps)
+        remarks[label] = f"turnover {turnover:.1f}x/yr"
         invested = pd.Series({d: sum(w.values()) for d, w in rotation["weekly"].items()})
-        notes["rotation"]["avg_invested_weekly"] = float(invested.mean())
-        notes["rotation"]["symbols_held"] = sorted({s for w in rotation["weekly"].values() for s in w})
+        facts["avg_invested_weekly"] = float(invested.mean())
+        facts["symbols_held"] = sorted({s for w in rotation["weekly"].values() for s in w})
+    facts["own_report"] = rotation_own_report((out / "ar_run" / "runner_stdout.log").read_text())
+    return Step(curves, remarks, facts)
 
-    # c. Time-series momentum on the framework's signal class, sector SPDR universe.
+
+def momentum_step(closes: pd.DataFrame, cost_bps: float) -> Step:
+    """Time-series momentum on the framework's signal class, sector SPDR universe."""
     tsmom = tsmom_signals(closes)
-    notes["tsmom"] = {"native_error": tsmom["native_error"], "pandas": tsmom["pandas"]}
-    instructions = tsmom_instructions(tsmom["signals"], sessions)
+    instructions = tsmom_instructions(tsmom["signals"], closes.index)
     label = "TSMOM sectors (framework signal, long-only, rest in cash)"
-    curves[label], turn = simulate(closes, instructions)
+    equity, turnover = simulate(closes, instructions, cost_bps)
     counts = [len(body) for items in instructions.values() for _, body in items]
-    extra[label] = f"turnover {turn:.1f}x/yr, avg {np.mean(counts):.1f} of 11 sectors held"
+    remark = f"turnover {turnover:.1f}x/yr, avg {np.mean(counts):.1f} of 11 sectors held"
+    return Step({label: equity}, {label: remark}, {k: tsmom[k] for k in ("native_error", "pandas")})
 
-    # d. Simple references.
-    rebalance_dates = month_end_info_dates(sessions)
+
+def reference_step(closes: pd.DataFrame, prior: pd.Timestamp, cost_bps: float) -> Step:
+    """Buy-and-hold and monthly-rebalanced portfolios."""
+    rebalance_dates = month_end_info_dates(closes.index)
+    equal_weight = {s: 1.0 / len(SECTORS) for s in SECTORS}
     references = {
         "SPY buy-and-hold": {prior: [("target", {"SPY": 1.0})]},
-        "Equal-weight 11 sector SPDRs (monthly rebalance)": {
-            d: [("target", {s: 1.0 / len(SECTORS) for s in SECTORS})] for d in rebalance_dates
-        },
+        "Equal-weight 11 sector SPDRs (monthly rebalance)": {d: [("target", equal_weight)] for d in rebalance_dates},
         "60/40 SPY/BOXX (monthly rebalance)": {d: [("target", {"SPY": 0.6, "BOXX": 0.4})] for d in rebalance_dates},
         "BOXX alone": {prior: [("target", {"BOXX": 1.0})]},
     }
+    curves, remarks = {}, {}
     for label, plan in references.items():
-        curves[label], turn = simulate(closes, plan)
-        extra[label] = f"turnover {turn:.1f}x/yr"
+        curves[label], turnover = simulate(closes, plan, cost_bps)
+        remarks[label] = f"turnover {turnover:.1f}x/yr"
+    return Step(curves, remarks, {})
 
-    # e. ML / RL strategies: can they even be imported here?
-    notes["ml_probe"] = probe_ml_strategies()
+
+def coverage_facts(dc_closes: pd.DataFrame, ar_closes: pd.DataFrame) -> Dict[str, object]:
+    """What could not be compared (the ML and RL strategies), and the span of the data that was."""
     fundamentals = pd.read_csv(REPO / "data" / "fundamental_data_full.csv", usecols=["ticker", "datadate"])
-    notes["fundamentals"] = {
-        "tickers": int(fundamentals["ticker"].nunique()),
-        "last_datadate": str(fundamentals["datadate"].max()),
-    }
-    notes["data_span"] = {
-        "dc_first": str(dc_closes.index[0].date()),
-        "dc_last": str(dc_closes.index[-1].date()),
-        "ar_first": str(ar_closes.index[0].date()),
-        "ar_last": str(ar_closes.index[-1].date()),
-        "ar_symbols": int(ar_closes.shape[1]),
+    return {
+        "ml_probe": probe_ml_strategies(),
+        "fundamentals": {
+            "tickers": int(fundamentals["ticker"].nunique()),
+            "last_datadate": str(fundamentals["datadate"].max()),
+        },
+        "data_span": {
+            "dc_first": str(dc_closes.index[0].date()),
+            "dc_last": str(dc_closes.index[-1].date()),
+            "ar_first": str(ar_closes.index[0].date()),
+            "ar_last": str(ar_closes.index[-1].date()),
+            "ar_symbols": int(ar_closes.shape[1]),
+        },
     }
 
-    # ---- metrics ----
-    frame = pd.DataFrame(curves)
-    if frame.isna().any().any() or frame.index[0] != prior or frame.index[-1] != pd.Timestamp(WINDOW_END):
-        raise SystemExit("equity curves are not aligned on the window")
-    frame.index.name = "date"
-    frame.round(8).to_csv(OUT / "equity.csv", date_format="%Y-%m-%d")
-    bill = tbill_daily(frame.index, rates)
-    notes["tbill"] = {
+
+def bill_facts(bill: pd.Series, rates: pd.Series, prior: pd.Timestamp) -> Dict[str, object]:
+    in_window = rates.loc[prior : pd.Timestamp(WINDOW_END)]
+    return {
         "first_rate_date": str(rates.index[0].date()),
         "last_rate_date": str(rates.index[-1].date()),
         "bill_cagr": float((1.0 + bill).prod() ** (252.0 / len(bill)) - 1.0),
-        "min_yield": float(rates.loc[prior : pd.Timestamp(WINDOW_END)].min()),
-        "max_yield": float(rates.loc[prior : pd.Timestamp(WINDOW_END)].max()),
+        "min_yield": float(in_window.min()),
+        "max_yield": float(in_window.max()),
     }
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    args = parse_args(argv)
+    out = output_folder(args.cost_bps, args.rerun_rotation)
+    meta = ensure_data(args.refresh, out)
+    dc_closes, ex_dates = load_dc_data()
+    ar_closes = load_rotation_closes()
+    rates = load_tbill_13w()
+    closes, price_facts = join_prices(dc_closes, ar_closes)
+    prior = closes.index[int(closes.index.searchsorted(pd.Timestamp(WINDOW_START))) - 1]
+
+    rotation = rotation_step(closes, args.refresh or args.rerun_rotation, out, args.cost_bps)
+    momentum = momentum_step(closes, args.cost_bps)
+    steps = [
+        defensive_carry_step(dc_closes, ex_dates, args.cost_bps),
+        rotation,
+        momentum,
+        reference_step(closes, prior, args.cost_bps),
+    ]
+    frame = pd.DataFrame({label: curve for step in steps for label, curve in step.curves.items()})
+    remarks = {label: text for step in steps for label, text in step.remarks.items()}
+    if frame.isna().any().any() or frame.index[0] != prior or frame.index[-1] != pd.Timestamp(WINDOW_END):
+        raise SystemExit("equity curves are not aligned on the window")
+    frame.index.name = "date"
+    frame.round(8).to_csv(out / "equity.csv", date_format="%Y-%m-%d")
+
+    bill = tbill_daily(frame.index, rates)
     stats = {label: measure(frame[label], bill) for label in frame.columns}
-    # The design document's period (closes through DOC_END), measured the same way.
-    doc_bill = tbill_daily(doc_closes.loc[prior:].index, rates)
-    notes["doc_check"]["ours_full"] = measure(doc_result.equity, doc_bill)
-    notes["doc_check"]["boxx_full"] = measure(seg["BOXX"] / seg["BOXX"].iloc[0], doc_bill)
-    notes["doc_check"]["spy_full"] = measure(seg["SPY"] / seg["SPY"].iloc[0], doc_bill)
-    flat = (
-        rates.reindex(rates.index.union(doc_closes.index)).ffill().bfill().reindex(doc_result.equity.index).shift(1)
-        / 100.0
-        / 252.0
-    )
-    flat_excess = (dc_metrics.daily_returns(doc_result.equity) - flat).dropna()
-    notes["doc_check"]["ours_tbill_flat252"] = float(flat_excess.mean() / flat_excess.std(ddof=1) * np.sqrt(252))
-    own = {}
-    for name, pattern in (
-        ("ann_return", r"Annualized Return\s+(-?[\d.]+)%"),
-        ("ann_vol", r"Annualized Volatility\s+(-?[\d.]+)%"),
-        ("sharpe", r"Sharpe Ratio\s+(-?[\d.]+)"),
-        ("maxdd", r"Max Drawdown\s+(-?[\d.]+)%"),
-    ):
-        found = re.search(pattern, (OUT / "ar_run" / "runner_stdout.log").read_text())
-        own[name] = found.group(1) if found else "not found"
-    notes["rotation"]["own_report"] = own
     duel = {label: head_to_head(frame[OURS], frame[label]) for label in frame.columns if label != OURS}
     # SPY as a raw price curve from the first window session's prior close (how the design document measures it).
     raw_spy = closes["SPY"].loc[prior : pd.Timestamp(WINDOW_END)]
-    notes["spy_raw_window"] = measure(raw_spy / raw_spy.iloc[0], bill)
-    (OUT / "metrics.json").write_text(
-        json.dumps({"stats": stats, "head_to_head": duel, "notes": notes, "extra": extra}, indent=1, default=str)
+    notes = {
+        "downloaded_utc": meta["downloaded_utc"],
+        **price_facts,
+        "doc_check": design_document_check(dc_closes, ex_dates, prior, rates),
+        "rotation": rotation.facts,
+        "tsmom": momentum.facts,
+        **coverage_facts(dc_closes, ar_closes),
+        "tbill": bill_facts(bill, rates, prior),
+        "spy_raw_window": measure(raw_spy / raw_spy.iloc[0], bill),
+    }
+    (out / "metrics.json").write_text(
+        json.dumps({"stats": stats, "head_to_head": duel, "notes": notes, "extra": remarks}, indent=1, default=str)
     )
-
-    write_results(frame, stats, duel, notes, extra)
+    tables = summary_tables(stats, duel, remarks)
+    (out / "tables.md").write_text("\n\n".join(tables) + "\n")
+    if args.cost_bps == COST_BPS:  # results.md describes the default run only
+        values = template_values(frame, stats, duel, notes, tables)
+        (HERE / "results.md").write_text(fill_template((HERE / "results_template.md").read_text(), values))
     print((HERE / "results.md").read_text())
     return 0
 
 
-def write_results(frame, stats, duel, notes, extra) -> None:
-    labels = list(frame.columns)
+# --------------------------------------------------------------------------- #
+# results.md
+# --------------------------------------------------------------------------- #
+def summary_tables(stats, duel, remarks) -> List[str]:
+    """The performance, 30-session-window and head-to-head tables."""
     table1 = markdown(
         [
             "Strategy",
@@ -797,9 +819,9 @@ def write_results(frame, stats, duel, notes, extra) -> None:
                 num(s["sortino0"]),
                 pct(s["maxdd"]),
                 num(s["r2"], 3),
-                extra.get(label, ""),
+                remarks.get(label, ""),
             ]
-            for label, s in ((name, stats[name]) for name in labels)
+            for label, s in stats.items()
         ],
     )
     table2 = markdown(
@@ -824,7 +846,7 @@ def write_results(frame, stats, duel, notes, extra) -> None:
                 pct(s["w_dd_med"]),
                 pct(s["w_dd_worst"]),
             ]
-            for label, s in ((name, stats[name]) for name in labels)
+            for label, s in stats.items()
         ],
     )
     table3 = markdown(
@@ -840,19 +862,18 @@ def write_results(frame, stats, duel, notes, extra) -> None:
             for label, d in duel.items()
         ],
     )
-    (OUT / "tables.md").write_text("\n\n".join([table1, table2, table3]) + "\n")
-    if OUT != HERE / "out":
-        return  # a cost-sensitivity run: results.md describes the default run only
-    template = HERE / "results_template.md"
-    if not template.exists():
-        (HERE / "results.md").write_text("\n\n".join([table1, table2, table3]) + "\n")
-        return
+    return [table1, table2, table3]
+
+
+def template_values(frame, stats, duel, notes, tables) -> Dict[str, str]:
+    """Every field results_template.md may use, formatted."""
     doc = notes["doc_check"]
     rotation = notes["rotation"]
+    own = rotation["own_report"]
     values = {
-        "TABLE1": table1,
-        "TABLE2": table2,
-        "TABLE3": table3,
+        "TABLE1": tables[0],
+        "TABLE2": tables[1],
+        "TABLE3": tables[2],
         "DOWNLOADED": notes["downloaded_utc"],
         "FIRST": str(frame.index[0].date()),
         "LAST": str(frame.index[-1].date()),
@@ -899,29 +920,24 @@ def write_results(frame, stats, duel, notes, extra) -> None:
         "PANDAS": notes["tsmom"]["pandas"],
         "ML_PROBE": "\n".join(f"- `src/strategies/{m}.py`: `{r}`" for m, r in notes["ml_probe"].items()),
         "MAX_GAP": f"{notes['max_gap_between_downloads']:.1e}",
+        "AR_OWN_RETURN": own["ann_return"] + "%",
+        "AR_OWN_VOL": own["ann_vol"] + "%",
+        "AR_OWN_SHARPE": own["sharpe"],
+        "AR_OWN_MAXDD": own["maxdd"] + "%",
+        "DOC_TBILL": num(doc["ours_full"]["sharpe_tbill"]),
+        "DOC_TBILL_FLAT": num(doc["ours_tbill_flat252"]),
+        "DOC_SPY_TBILL": num(doc["spy_full"]["sharpe_tbill"]),
+        "DOC_SPY_CAGR": pct(doc["spy_full"]["cagr"]),
+        "DOC_BOXX_CAGR": pct(doc["boxx_full"]["cagr"]),
+        "DOC_W_UP": pct(doc["ours_full"]["w_up"], 1),
+        "DOC_W_MED": num(doc["ours_full"]["w_sharpe_med"]),
+        "DOC_FIRST": doc["equity_first"],
     }
-    own = rotation["own_report"]
-    values.update(
-        {
-            "AR_OWN_RETURN": own["ann_return"] + "%",
-            "AR_OWN_VOL": own["ann_vol"] + "%",
-            "AR_OWN_SHARPE": own["sharpe"],
-            "AR_OWN_MAXDD": own["maxdd"] + "%",
-            "DOC_TBILL": num(doc["ours_full"]["sharpe_tbill"]),
-            "DOC_TBILL_FLAT": num(doc["ours_tbill_flat252"]),
-            "DOC_SPY_TBILL": num(doc["spy_full"]["sharpe_tbill"]),
-            "DOC_SPY_CAGR": pct(doc["spy_full"]["cagr"]),
-            "DOC_BOXX_CAGR": pct(doc["boxx_full"]["cagr"]),
-            "DOC_W_UP": pct(doc["ours_full"]["w_up"], 1),
-            "DOC_W_MED": num(doc["ours_full"]["w_sharpe_med"]),
-            "DOC_FIRST": doc["equity_first"],
-        }
-    )
     short = ["DC", "ARS", "ARW", "TSMOM", "SPY", "EW", "6040", "BOXX"]
-    if len(short) != len(labels):
+    if len(short) != len(stats):
         raise SystemExit("row list changed; update the short names used by results_template.md")
-    for key, label in zip(short, labels):
-        for name, value in stats[label].items():
+    for key, (label, figures) in zip(short, stats.items()):
+        for name, value in figures.items():
             if name in ("sessions", "w_count", "w_sharpe_undefined"):
                 values[f"{key}.{name}"] = str(value)
             elif name in ("sharpe0", "sharpe_tbill", "sortino0", "w_sharpe_med", "w_sharpe_p05", "w_sharpe_p95"):
@@ -934,11 +950,15 @@ def write_results(frame, stats, duel, notes, extra) -> None:
                 values[f"{key}.{name}"] = pct(value)
         for name, value in duel.get(label, {}).items():
             values[f"{key}.{name}"] = str(value) if name == "sharpe_compared" else pct(value, 1)
-    text = template.read_text()
+    return values
+
+
+def fill_template(text: str, values: Dict[str, str]) -> str:
+    """Replace each {{field}}; a field the script does not know is an error, not a blank."""
     unknown = sorted({m for m in re.findall(r"\{\{([^}]+)\}\}", text) if m not in values})
     if unknown:
         raise SystemExit(f"results_template.md uses unknown fields: {unknown}\navailable: {sorted(values)}")
-    (HERE / "results.md").write_text(re.sub(r"\{\{([^}]+)\}\}", lambda m: values[m.group(1)], text))
+    return re.sub(r"\{\{([^}]+)\}\}", lambda m: values[m.group(1)], text)
 
 
 if __name__ == "__main__":

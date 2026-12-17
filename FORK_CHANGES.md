@@ -198,3 +198,8 @@ Also on 2026-12-15: tests were added for the two research scripts, and the lint
 check now covers `research/` and `deploy/`. The test of the early-start rule now runs
 the trade step's real shell script at sample times. 257 tests. No strategy code,
 research code, setting or workflow changed.
+
+2026-12-17: the comparison script's long `main` was split into one function per step,
+and the settings and bar download that both research scripts repeated moved to
+`research/shared.py`. Every published research output regenerates byte for byte, at both
+trading costs. 263 tests. No strategy code, setting or workflow changed.

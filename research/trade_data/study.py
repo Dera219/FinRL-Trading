@@ -20,7 +20,6 @@ import argparse
 import contextlib
 import dataclasses
 import json
-import os
 import sys
 from datetime import date
 from pathlib import Path
@@ -31,10 +30,10 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
+from research.shared import daily_bars, market_data_client, study_config  # noqa: E402
 from src.strategies.defensive_carry import strategy as strategy_module  # noqa: E402
 from src.strategies.defensive_carry.backtest import run_backtest  # noqa: E402
-from src.strategies.defensive_carry.config import load_config, set_global_seeds  # noqa: E402
-from src.strategies.defensive_carry.market_data import AlpacaDataClient  # noqa: E402
+from src.strategies.defensive_carry.config import set_global_seeds  # noqa: E402
 from src.strategies.defensive_carry.research import (  # noqa: E402
     PROXY_PERIOD_END,
     PROXY_PERIOD_START,
@@ -54,28 +53,11 @@ BASELINE = "Defensive Carry (as configured)"
 COSTS = (2.0, 10.0)
 
 
-def study_config():
-    """The settings this study was run on (fingerprint 71b014db16d8, live 2026-12-01 to 12-11).
-
-    The live configuration has changed since; pinning the study's settings keeps
-    its published results reproducible.
-    """
-    config = dataclasses.replace(
-        load_config(None), target_vol=0.005, rebalance_band=0.00125, start_date="2026-12-01", version="1.0.0"
-    )
-    if not config.fingerprint().startswith("71b014db16d8"):
-        raise SystemExit("the study's pinned settings no longer match fingerprint 71b014db16d8")
-    return config
-
-
 # --------------------------------------------------------------------------- #
 # Data
 # --------------------------------------------------------------------------- #
 def download(config) -> None:
-    key = os.environ.get("APCA_API_KEY_ID")
-    secret = os.environ.get("APCA_API_SECRET_KEY")
-    if not key or not secret:
-        raise SystemExit("Set APCA_API_KEY_ID and APCA_API_SECRET_KEY to refresh the cache.")
+    client = market_data_client()
     DATA.mkdir(parents=True, exist_ok=True)
     research = load_research_data(config, START, END)
     research.closes.to_csv(DATA / "closes.csv")
@@ -84,23 +66,11 @@ def download(config) -> None:
     )
     research.proxy_dividends.rename("dividend").to_csv(DATA / "proxy_dividends.csv")
 
-    client = AlpacaDataClient(key, secret, feed="sip")
-    symbols = list(config.sleeve_symbols)
-    params = {
-        "symbols": ",".join(symbols), "timeframe": "1Day", "start": START.isoformat(),
-        "end": END.isoformat(), "adjustment": "raw", "feed": "sip", "limit": 10000,
-    }
-    rows: List[Dict[str, object]] = []
-    while True:
-        payload = client._get("/v2/stocks/bars", params)
-        for symbol, bars in (payload.get("bars") or {}).items():
-            for bar in bars or []:
-                rows.append({"date": str(bar["t"])[:10], "symbol": symbol, "close": bar["c"],
-                             "volume": bar["v"], "trades": bar.get("n"), "vwap": bar.get("vw")})
-        token = payload.get("next_page_token")
-        if not token:
-            break
-        params["page_token"] = token
+    rows = [
+        {"date": str(bar["t"])[:10], "symbol": symbol, "close": bar["c"],
+         "volume": bar["v"], "trades": bar.get("n"), "vwap": bar.get("vw")}
+        for symbol, bar in daily_bars(client, config.sleeve_symbols, START, END)
+    ]
     pd.DataFrame(rows).sort_values(["symbol", "date"]).to_csv(DATA / "bars.csv", index=False)
 
 
