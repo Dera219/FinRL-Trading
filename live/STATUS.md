@@ -1,20 +1,18 @@
-# Daily status: 2026-12-17
+# Daily status: 2026-12-18
 
-Session 4 of 30. Strategy `defensive_carry` v1.1.0, config `cb0ab0eaf890`.
+Session 5 of 30. Strategy `defensive_carry` v1.1.0, config `cb0ab0eaf890`.
 
 | | |
 |---|---|
-| Equity | $99,854.80 |
-| Day | +0.007% |
-| Since start | +0.000% (from $99,854.64) |
-| Drawdown now / max | 0.017% / 0.024% |
-| Sharpe (0% risk-free) | 0.04 |
-| Sharpe (net of the reserve's yield) | -3.47 |
-| Sortino | 0.07 |
-| Annualised volatility | 0.23% |
-| Days up | 50% |
-
-Ratios over fewer than five sessions are noise; they are shown for completeness.
+| Equity | $99,886.73 (provisional) |
+| Day | +0.032% |
+| Since start | +0.032% (from $99,854.64) |
+| Drawdown now / max | 0.000% / 0.024% |
+| Sharpe (0% risk-free) | 5.32 |
+| Sharpe (net of the reserve's yield) | -5.60 |
+| Sortino | 12.84 |
+| Annualised volatility | 0.30% |
+| Days up | 60% |
 
 ## Problems
 
@@ -22,21 +20,20 @@ None.
 
 ## Last trading run
 
-2026-12-17: **traded** (2 orders filled)
-Sleeve 1.40% of equity, sleeve volatility estimate 16.1%, drawdown governor normal.
+2026-12-18: **traded** (4 orders filled)
+Sleeve 0.00% of equity, sleeve volatility estimate 0.0%, drawdown governor normal.
 
 ## Positions
 
 | Symbol | Quantity | Value | Weight |
 |---|---:|---:|---:|
-| BOXX | 822.5365 | $98,251.98 | 98.39% |
-| XLRE | 10.5489 | $466.69 | 0.47% |
-| XLV | 2.5247 | $450.97 | 0.45% |
-| XLP | 5.0684 | $448.15 | 0.45% |
+| BOXX | 834.4084 | $99,686.77 | 99.80% |
 
-## Orders on 2026-12-17
+## Orders on 2026-12-18
 
 | Symbol | Side | Filled | Price | Status |
 |---|---|---:|---:|---|
-| BOXX | sell | 3.8897 | $119.4300 | filled |
-| XLRE | buy | 10.5489 | $44.0300 | filled |
+| XLP | sell | 5.0684 | $88.9200 | filled |
+| XLRE | sell | 10.5489 | $44.5500 | filled |
+| XLV | sell | 2.5247 | $177.4940 | filled |
+| BOXX | buy | 11.8720 | $119.4800 | filled |
