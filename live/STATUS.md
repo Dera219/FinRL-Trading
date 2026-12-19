@@ -4,14 +4,14 @@ Session 5 of 30. Strategy `defensive_carry` v1.1.0, config `cb0ab0eaf890`.
 
 | | |
 |---|---|
-| Equity | $99,886.73 (provisional) |
+| Equity | $99,886.90 (provisional) |
 | Day | +0.032% |
 | Since start | +0.032% (from $99,854.64) |
 | Drawdown now / max | 0.000% / 0.024% |
-| Sharpe (0% risk-free) | 5.32 |
-| Sharpe (net of the reserve's yield) | -5.60 |
-| Sortino | 12.84 |
-| Annualised volatility | 0.30% |
+| Sharpe (0% risk-free) | 5.33 |
+| Sharpe (net of the reserve's yield) | -5.57 |
+| Sortino | 12.91 |
+| Annualised volatility | 0.31% |
 | Days up | 60% |
 
 ## Problems
@@ -27,7 +27,7 @@ Sleeve 0.00% of equity, sleeve volatility estimate 0.0%, drawdown governor norma
 
 | Symbol | Quantity | Value | Weight |
 |---|---:|---:|---:|
-| BOXX | 834.4084 | $99,686.77 | 99.80% |
+| BOXX | 834.4084 | $99,686.94 | 99.80% |
 
 ## Orders on 2026-12-18
 
