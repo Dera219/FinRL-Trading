@@ -214,3 +214,25 @@ retrying failed runs). `.github/scripts/commit-live.sh` merges concurrent
 append-only `live/runs/*.attempts.jsonl` rebase conflicts by ordered line union
 while still refusing to overwrite an existing session journal. Thirteen tests
 added (276).
+
+Also on 2026-12-20: reporting, workflow hygiene, and public ML/DRL benchmark
+documentation only (strategy, order path, and parsed `config.yaml` untouched,
+fingerprint still `cb0ab0eaf890`):
+
+- `live.py` (`_reserve_closes`) and `journal.py` (`carry_adjusted`): historical
+  settled reserve closes are now fetched from the consolidated feed (`sip`) and
+  split-adjusted (`iex` is used only when a settled close is dated today), and
+  `carry_adjusted` excludes trailing `provisional` after-hours equity snapshots
+  and unrecorded session gaps so `sharpe_net_of_reserve_yield` compares settled
+  regular-session closes on both sides.
+- `.github/scripts/commit-live.sh`: skips duplicate `paper-record` commits when
+  the only changes under `live/` are `live/metrics.json`'s `generated_at`
+  timestamp and/or re-rendered `live/equity_curve.png` bytes.
+- `research/ml_drl_benchmark/`: adds a reproducible zero-lookahead benchmark of
+  all four upstream FinRL-X ML and DRL modules (`ml_strategy.py`,
+  `ml_bucket_selection.py`, `rl_model.py`, `fundamental_portfolio_drl.py`)
+  against both `v1.1.0` (`0.25%` target) and `v1.0.0` (`0.50%` target) across
+  2023 to 2026 at 2 bps and 10 bps, documenting three upstream framework bugs
+  found and shimmed without editing upstream files. `docs/DEFENSIVE_CARRY.md`
+  also states `signals.portfolio_volatility`'s `allocated * 0.25%` scaling when
+  fewer than four sectors qualify under the 30% cap. Seven tests added (283).

@@ -31,3 +31,8 @@ def compare():
 @pytest.fixture(scope="session")
 def study():
     return load_script("trade_data/study.py")
+
+
+@pytest.fixture(scope="session")
+def ml_drl():
+    return load_script("ml_drl_benchmark/benchmark.py")

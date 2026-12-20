@@ -8,7 +8,8 @@
 > |---|---|
 > | A reader's guide for judges: rules matched to evidence, a ten-minute check, the code in plain language | [docs/JUDGES_GUIDE.md](docs/JUDGES_GUIDE.md) |
 > | Design, reasoning and backtest | [docs/DEFENSIVE_CARRY.md](docs/DEFENSIVE_CARRY.md) |
-> | Comparison with the framework's own strategies | [research/comparison/results.md](research/comparison/results.md) |
+> | Comparison with the framework's rule strategies | [research/comparison/results.md](research/comparison/results.md) |
+> | Zero-lookahead benchmark of the framework's ML and DRL strategies | [research/ml_drl_benchmark/results.md](research/ml_drl_benchmark/results.md) |
 > | Study: do four trade-data filters help? (no) | [research/trade_data/results.md](research/trade_data/results.md) |
 > | Strategy code | [src/strategies/defensive_carry/](src/strategies/defensive_carry/) |
 > | Today's status | [live/STATUS.md](live/STATUS.md) |
@@ -43,7 +44,7 @@
 > ```bash
 > python3.11 -m venv .venv && source .venv/bin/activate
 > pip install --require-hashes -r requirements-lock.txt   # every dependency pinned and hashed
-> pytest --cov                                            # 276 tests, a few minutes
+> pytest --cov                                            # 283 tests, a few minutes
 > ruff check .                                            # lint
 > ```
 >

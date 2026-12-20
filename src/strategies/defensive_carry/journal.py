@@ -350,15 +350,27 @@ def history_window_start(start: date) -> str:
 
 
 def carry_adjusted(curve: pd.DataFrame, reserve_closes: Optional[pd.Series]) -> Optional[float]:
-    """Sharpe ratio of the account's return in excess of the reserve asset's own return.
+    """Sharpe ratio of settled account returns in excess of the reserve asset's return.
 
     This is the honest measure of skill: it is what is left after subtracting
-    what holding only the reserve would have earned on the same days.
+    what holding only the reserve would have earned on the same settled closes.
+    Provisional rows (live or extended-hours account equity before the broker
+    publishes the official daily close) are excluded so both series are measured
+    at the regular-session close.
     """
     if reserve_closes is None or len(curve) < 3:
         return None
-    account = pd.Series(curve["equity"].to_numpy(), index=pd.to_datetime(curve["date"])).pct_change()
-    reserve = reserve_closes.pct_change().reindex(account.index)
+    equities = pd.Series(curve["equity"].to_numpy(dtype="float64"), index=pd.to_datetime(curve["date"]))
+    if "source" in curve.columns:
+        equities = equities.where(curve["source"].to_numpy() == "broker")
+    if equities.notna().sum() < 3:
+        return None
+    clean_reserve = reserve_closes.dropna()
+    if len(clean_reserve) < 3:
+        return None
+    sessions = equities.index.union(clean_reserve.index).sort_values()
+    account = equities.reindex(sessions).pct_change()
+    reserve = clean_reserve.reindex(sessions).pct_change()
     excess = (account - reserve).dropna()
     if len(excess) < 2 or not excess.std(ddof=1) > 1e-12:
         return None

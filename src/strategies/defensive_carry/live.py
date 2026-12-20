@@ -65,7 +65,13 @@ from .journal import (
     write_json,
     write_trade_log,
 )
-from .market_data import AlpacaDataClient, DataError, assert_fresh_and_complete, load_adjusted_closes
+from .market_data import (
+    AlpacaDataClient,
+    DataError,
+    assert_fresh_and_complete,
+    back_adjust_splits,
+    load_adjusted_closes,
+)
 from .published_dividends import load_published, merge_ex_dates
 from .strategy import DefensiveCarryStrategy
 
@@ -415,7 +421,7 @@ def run_record(config: DefensiveCarryConfig, output_dir: Path) -> Dict[str, Any]
     trades = build_trade_log(orders)
 
     summary = summarise_curve(curve, config.risk_free_rate)
-    reserve_closes = _reserve_closes(config, data_client, curve)
+    reserve_closes = _reserve_closes(config, data_client, curve, today)
     carry_sharpe = carry_adjusted(curve, reserve_closes)
     last_run = latest_run(output_dir / "runs")
     in_window = [s for s in completed if s >= config.start]
@@ -468,15 +474,34 @@ def provisional_equity(context: Dict[str, Any], completed: Sequence[date], equit
 
 
 def _reserve_closes(
-    config: DefensiveCarryConfig, data_client: AlpacaDataClient, curve: pd.DataFrame
+    config: DefensiveCarryConfig,
+    data_client: AlpacaDataClient,
+    curve: pd.DataFrame,
+    today: date,
 ) -> Optional[pd.Series]:
-    if not config.reserve_symbol or len(curve) < 3:
+    """Split-adjusted reserve closes for settled rows of ``curve``.
+
+    Historical sessions strictly before ``today`` use the configured consolidated
+    feed (``sip``). A settled bar dated ``today`` is fetched from ``iex`` because
+    Alpaca's free plan refuses same-day ``sip`` queries with HTTP 403.
+    """
+    settled = curve[curve["source"] == "broker"] if "source" in curve.columns else curve
+    if not config.reserve_symbol or len(settled) < 3:
         return None
+    symbol = config.reserve_symbol
+    start_day: date = settled.iloc[0]["date"]
+    end_day: date = settled.iloc[-1]["date"]
     try:
-        frame = data_client.fetch_raw_closes(
-            [config.reserve_symbol], curve.iloc[0]["date"], curve.iloc[-1]["date"], feed="iex"
-        )
-        return frame[config.reserve_symbol].dropna()
+        if end_day < today:
+            raw = data_client.fetch_raw_closes([symbol], start_day, end_day)
+        else:
+            prior = data_client.fetch_raw_closes([symbol], start_day, today - timedelta(days=1))
+            current = data_client.fetch_raw_closes([symbol], today, end_day, feed="iex")
+            raw = pd.concat([prior, current])
+            raw = raw[~raw.index.duplicated(keep="last")].sort_index()
+        splits = data_client.fetch_splits([symbol], start_day, end_day)
+        adjusted = back_adjust_splits(raw, splits)
+        return adjusted[symbol].dropna()
     except DataError as exc:
         logger.warning("reserve prices unavailable for the carry-adjusted Sharpe: %s", exc)
         return None

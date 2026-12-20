@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -150,10 +151,11 @@ def _init_bare_and_two_clones(tmp_path: Path):
 
 def _run_commit_live(clone: Path, message: str) -> subprocess.CompletedProcess:
     script = WORKFLOWS[0].parents[2] / ".github" / "scripts" / "commit-live.sh"
+    assert script.stat().st_mode & 0o111, "commit-live.sh must be executable because workflows invoke it directly"
     py_dir = str(Path(subprocess.check_output(["which", "python3"], text=True).strip()).parent)
     env = {"PATH": f"{py_dir}:/usr/bin:/bin:/opt/homebrew/bin", "GITHUB_REF_NAME": "master", "COMMIT_LIVE_SLEEP_BASE": "0"}
     return subprocess.run(
-        ["bash", str(script), message],
+        [str(script), message],
         cwd=str(clone), env=env, capture_output=True, text=True, timeout=30, check=False,
     )
 
@@ -197,3 +199,37 @@ def test_commit_live_aborts_without_overwriting_conflicting_session_journal(tmp_
     verify = tmp_path / "verify"
     subprocess.run(["git", "clone", str(remote), str(verify)], check=True, capture_output=True)
     assert (verify / "live" / "runs" / "2026-12-21.json").read_text(encoding="utf-8") == '{"status": "traded"}\n'
+
+
+def test_commit_live_skips_noop_timestamp_and_png_refresh_but_commits_real_metric_changes(tmp_path):
+    _, clone_a, _ = _init_bare_and_two_clones(tmp_path)
+    metrics = {"as_of": "2026-12-18", "end_equity": 99895.08, "generated_at": "2026-12-19T02:30:00Z", "problems": []}
+    (clone_a / "live" / "metrics.json").write_text(json.dumps(metrics, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (clone_a / "live" / "equity_curve.csv").write_text("date,equity\n2026-12-18,99895.08\n", encoding="utf-8")
+    (clone_a / "live" / "equity_curve.png").write_bytes(b"png-bytes-v1")
+    assert _run_commit_live(clone_a, "paper: records initial").returncode == 0
+
+    def commit_count() -> int:
+        out = subprocess.check_output(["git", "-C", str(clone_a), "rev-list", "--count", "HEAD"], text=True)
+        return int(out.strip())
+
+    before = commit_count()
+
+    # Refreshing only generated_at and re-rendering equity_curve.png bytes must not add a duplicate commit.
+    metrics["generated_at"] = "2026-12-19T08:18:17Z"
+    (clone_a / "live" / "metrics.json").write_text(json.dumps(metrics, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (clone_a / "live" / "equity_curve.png").write_bytes(b"png-bytes-v2")
+    noop = _run_commit_live(clone_a, "paper: records noop")
+    assert noop.returncode == 0, noop.stderr
+    assert "timestamp/chart refresh only" in noop.stdout
+    assert commit_count() == before
+    status = subprocess.check_output(["git", "-C", str(clone_a), "status", "--porcelain"], text=True)
+    assert status.strip() == ""
+
+    # A real change in metrics.json (even without other files changing) must still commit and push.
+    metrics["generated_at"] = "2026-12-19T09:00:00Z"
+    metrics["problems"] = ["no trading run was journalled for 2026-12-18"]
+    (clone_a / "live" / "metrics.json").write_text(json.dumps(metrics, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    real = _run_commit_live(clone_a, "paper: records problem")
+    assert real.returncode == 0, real.stderr
+    assert commit_count() == before + 1

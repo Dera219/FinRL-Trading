@@ -126,17 +126,21 @@ ineligible names afterwards and renormalising.
 |---|---|---|
 | S, selection | Fixed universe: XLB XLC XLE XLF XLI XLK XLP XLRE XLU XLV XLY | `config.yaml` |
 | T, timing | A sector is eligible only if its last close is above its 200-day average | `signals.trend_eligible` |
-| A, allocation | Inverse 60-day volatility, each name capped at 30% of the sleeve; when few sectors qualify the shortfall is left in the reserve | `signals.inverse_volatility_weights` |
-| R, risk overlay | Sleeve fraction = min(15%, 0.25% / sleeve volatility), where sleeve volatility is the larger of the 20-day and 60-day estimates | `risk.volatility_target_fraction` |
-| R, risk overlay | Drawdown from the 63-session peak: at 1.0% the sleeve target is halved, at 1.5% it is zero; a cut smaller than the rebalance band is not traded | `risk.drawdown_governor` |
+| A, allocation | Inverse 60-day volatility, each name capped at 30% of the sleeve. When 1 to 3 sectors qualify, the unallocated shortfall stays in the reserve | `signals.inverse_volatility_weights` |
+| R, risk overlay | Sleeve fraction = min(15%, 0.25% / unit-sleeve volatility), where unit-sleeve volatility (`signals.portfolio_volatility`, normalised by held sleeve weight `allocated`) is the larger of the 20-day and 60-day estimates, scaling added account volatility to `allocated * 0.25%` | `risk.volatility_target_fraction` |
+| R, risk overlay | Drawdown from the 63-session peak: at 1.0% the sleeve target is halved and at 1.5% it is zero, while a cut smaller than the rebalance band is not traded | `risk.drawdown_governor` |
 | R, venue | A name that goes ex-dividend on the next session is not held overnight | `risk.ex_dividend_blocked` |
 | Reserve | Everything not in the sleeve, less a 0.2% cash buffer | `strategy.decide` |
 
 The target weights are a pure function of three inputs: closes up to the
 previous session, the account's daily equity (for the drawdown governor) and
-the published ex-dividend dates. No stage keeps state between runs. The orders
-then depend on the positions actually held. Each risk control can only make the
-sleeve smaller.
+the published ex-dividend dates. No stage keeps state between runs. Because
+`signals.portfolio_volatility` normalises by the sum of held sleeve weights
+(`allocated`), when 1 to 3 sectors qualify under the 30% per-sector cap (or
+when an ex-dividend step-aside removes part of the sleeve for a session) the
+effective annualised volatility added by the sleeve scales down proportionally
+to `allocated * 0.25%`. The orders then depend on the positions actually held.
+Each risk control can only make the sleeve smaller.
 
 Two execution thresholds keep small orders out: a sleeve name trades only when
 it is 0.0625% of equity off target, the reserve only when cash exceeds the 0.2%
@@ -345,14 +349,42 @@ What it shows, in both directions:
   measures; it is kept small for that
   reason and it is the only part that makes trading decisions.
 - At a 10 bp cost the rotation's return falls to 16.3% to 18.6% and its Sharpe to
-  0.86 to 0.94; the conclusions above do not change.
-- The framework's machine-learning and reinforcement-learning strategies were
-  not run: their libraries are not part of this repository's environment and the
-  repository holds no daily prices for their stock universe. Nothing here is a
-  claim about them.
+  0.86 to 0.94, leaving the conclusions above unchanged.
 
 The two Adaptive Rotation figures are with and without its stop-loss exits,
 which its own report does not apply.
+
+[`research/ml_drl_benchmark/`](../research/ml_drl_benchmark/results.md) extends
+the exact same 980-session simulator (`2023-01-03` to `2026-11-27`, 2 bp and 10
+bp transaction costs, one-session execution lag, zero dividends, 0% idle-cash
+return) to all four machine-learning and deep-reinforcement-learning modules in
+`src/strategies/` (`ml_strategy.py`, `ml_bucket_selection.py`, `rl_model.py`,
+and `fundamental_portfolio_drl.py`), alongside the live `0.25%` Defensive Carry
+configuration (`v1.1.0`, fingerprint `cb0ab0eaf890`) on the 25 single stocks
+with complete daily bars and point-in-time quarterly fundamentals:
+
+| Strategy (2 bps cost) | Return a year | Sharpe at 0% | Sharpe above 13-week bills | Max drawdown | 30-session windows up |
+|---|---|---|---|---|---|
+| Defensive Carry v1.1.0 (live 0.25% target) | 4.65% | 10.20 | -0.15 | 0.19% | 100.0% |
+| FinRL DRL Ensemble (A2C / PPO / DDPG) | 20.97% | 1.48 | 1.14 | 16.89% | 77.1% |
+| FinRL DRL Portfolio (PPO, walk-forward) | 21.27% | 1.47 | 1.13 | 16.67% | 77.2% |
+| FinRL DRL Portfolio (A2C, walk-forward) | 20.04% | 1.43 | 1.08 | 16.31% | 76.8% |
+| FinRL-X ML Stock Selection (equal weight, PIT) | 20.12% | 1.42 | 1.08 | 14.35% | 70.8% |
+| FinRL-X ML Stock Selection (min-variance, PIT) | 22.88% | 1.07 | 0.85 | 23.98% | 67.2% |
+| FinRL-X Sector-Neutral ML (per-sector, PIT) | 17.52% | 1.09 | 0.80 | 18.62% | 71.5% |
+| FinRL-X ML Bucket Selection (Stacking, PIT) | 11.51% | 0.69 | 0.44 | 23.68% | 65.8% |
+
+Across the 951 overlapping 30-session windows, none of the seven ML and DRL
+rows ever posted a smaller drawdown than `Defensive Carry v1.1.0` (`0.0%`), and
+their 30-session 0%-rf Sharpe exceeded `v1.1.0` in `0.0%` to `0.3%` of windows.
+In the other direction, the FinRL DRL agents and equal-weight ML Stock Selection
+achieved `20.0%` to `21.3%` annualised returns and `1.08` to `1.14` Sharpe above
+13-week Treasury bills (beating Adaptive Rotation's `0.89` to `0.97` with over
+20 times lower turnover, `1.6x` to `3.3x/yr` vs `66.0x/yr`), at the cost of
+`14.35%` to `23.98%` max drawdowns (`-9.93%` to `-16.89%` worst 30-session
+return vs `+0.14%` for `v1.1.0`). The study also documents three upstream
+bugs in the ML and DRL modules and how they were shimmed without altering
+framework files.
 
 ## Execution and safety
 
@@ -477,12 +509,12 @@ because the paper account had been used for earlier experiments.
   input.
 - The parameters live in one file. Their SHA-256 fingerprint is written into
   every run journal, so a silent parameter change would be visible.
-- `pytest` runs 276 tests and needs no keys and no network: invariants on
+- `pytest` runs 283 tests and needs no keys and no network: invariants on
   random markets, no-lookahead tests for the strategy and for the backtest,
   hand-computed metrics, a fake broker for order handling, end-to-end runs of
-  both scheduled jobs, the script that produces the tables above, and the two
-  research scripts, including a check that the trade-data study can find a
-  planted signal.
+  both scheduled jobs, the script that produces the tables above, and the three
+  research scripts, including point-in-time filing-lag checks for the ML and
+  DRL benchmark and a check that the trade-data study can find a planted signal.
 
 ## Known limits
 

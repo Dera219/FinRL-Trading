@@ -13,7 +13,7 @@ import pytest
 
 from src.strategies.defensive_carry import live
 from src.strategies.defensive_carry.execution import ExecutionError
-from src.strategies.defensive_carry.market_data import DataError
+from src.strategies.defensive_carry.market_data import DataError, Split
 
 from .conftest import SLEEVE, make_prices, replace
 
@@ -113,17 +113,17 @@ class FakeBroker:
 
 
 class FakeData:
-    def __init__(self, closes, ex_dates=None, fail: Optional[Exception] = None):
-        self.closes, self.ex_dates, self.fail = closes, ex_dates or {}, fail
+    def __init__(self, closes, ex_dates=None, fail: Optional[Exception] = None, splits=None):
+        self.closes, self.ex_dates, self.fail, self.splits = closes, ex_dates or {}, fail, list(splits or [])
 
-    def fetch_raw_closes(self, symbols, start, end):
+    def fetch_raw_closes(self, symbols, start, end, feed=None):
         if self.fail:
             raise self.fail
         frame = self.closes[list(symbols)]
         return frame.loc[(frame.index.date >= start) & (frame.index.date <= end)]
 
     def fetch_splits(self, symbols, start, end):
-        return []
+        return [s for s in self.splits if s.symbol in symbols and start <= s.ex_date <= end]
 
     def fetch_ex_dividend_dates(self, symbols, start, end):
         return {s: list(self.ex_dates.get(s, [])) for s in symbols}
@@ -572,18 +572,64 @@ def test_the_governor_ignores_equity_from_before_the_baseline(world):
 
 def test_record_asks_the_feed_that_serves_todays_bar(world, monkeypatch):
     broker, data, output, config = world
+    extra = pd.DataFrame(
+        {s: [float(data.closes[s].iloc[-1])] * 2 for s in data.closes.columns},
+        index=pd.to_datetime(["2026-11-30", "2026-12-01"]),
+    )
+    data.closes = pd.concat([data.closes, extra])
     seen = []
     original = data.fetch_raw_closes
 
     def spy(symbols, start, end, feed=None):
-        seen.append(feed)
-        return original(symbols, start, end)
+        seen.append((start, end, feed))
+        return original(symbols, start, end, feed=feed)
 
     data.fetch_raw_closes = spy
+    # While 2026-12-01 is still provisional, only settled prior sessions (< today) are read on consolidated SIP.
     broker.history.update({"2026-11-30": 100_010.0, "2026-12-01": 100_020.0})
+    del broker.history["2026-12-01"]
+    broker.history["2026-11-27"] = 100_000.0
+    broker.now, broker.is_open = datetime.fromisoformat("2026-12-02T16:30:00").replace(tzinfo=NY), False
+    broker.history["2026-12-01"] = 100_025.0
+    live.run_record(config, output)
+    assert seen == [(date(2026, 11, 27), date(2026, 12, 1), None)]
+
+    # When today's own bar is already settled in broker history, prior sessions use SIP and today's bar uses IEX.
+    seen.clear()
     broker.now, broker.is_open = datetime.fromisoformat("2026-12-01T16:30:00").replace(tzinfo=NY), False
     live.run_record(config, output)
-    assert seen == ["iex"]
+    assert seen == [
+        (date(2026, 11, 27), date(2026, 11, 30), None),
+        (date(2026, 12, 1), date(2026, 12, 1), "iex"),
+    ]
+
+
+def test_record_split_adjusts_reserve_closes_and_handles_missing_reserve_data(world):
+    broker, data, output, config = world
+    reserve = config.reserve_symbol
+    pre_split_price = float(data.closes[reserve].loc["2026-11-27"])
+    # A 2-for-1 split on 2026-12-01 halves raw closes from that date onward while flat in split-adjusted terms.
+    extra = pd.DataFrame(
+        {s: [float(data.closes[s].iloc[-1]), float(data.closes[s].iloc[-1])] for s in data.closes.columns},
+        index=pd.to_datetime(["2026-11-30", "2026-12-01"]),
+    )
+    extra.loc["2026-11-30", reserve] = pre_split_price
+    extra.loc["2026-12-01", reserve] = pre_split_price / 2.0
+    data.closes = pd.concat([data.closes, extra])
+    data.splits = [Split(reserve, date(2026, 12, 1), 1.0, 2.0)]
+    broker.history.update({"2026-11-27": 100_000.0, "2026-11-30": 100_100.0, "2026-12-01": 100_050.0})
+    broker.now, broker.is_open = datetime.fromisoformat("2026-12-02T16:30:00").replace(tzinfo=NY), False
+    metrics = live.run_record(config, output)
+    # With a flat split-adjusted reserve, carry-adjusted Sharpe equals the plain 0%-rf Sharpe on the settled curve.
+    settled_curve = pd.read_csv(output / "equity_curve.csv")
+    settled_only = settled_curve[settled_curve["source"] == "broker"]
+    expected = live.summarise_curve(settled_only, 0.0).sharpe
+    assert metrics["sharpe_net_of_reserve_yield"] == pytest.approx(expected)
+
+    # If reserve bars fail with DataError, record still succeeds and logs None for carry-adjusted Sharpe.
+    data.fail = DataError("bars unavailable")
+    degraded = live.run_record(config, output)
+    assert degraded["sharpe_net_of_reserve_yield"] is None
 
 
 # ---------------------------------------------------------------------- #

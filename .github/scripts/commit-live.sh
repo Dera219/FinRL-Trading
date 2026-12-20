@@ -17,6 +17,49 @@ if git diff --cached --quiet; then
   echo "Nothing new under live/."
   exit 0
 fi
+
+if git rev-parse --verify HEAD >/dev/null 2>&1; then
+  staged_files="$(git diff --cached --name-only)"
+  if STAGED_FILES="${staged_files}" python3 - << 'PY'
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+allowed = {"live/metrics.json", "live/equity_curve.png"}
+paths = [line.strip() for line in os.environ.get("STAGED_FILES", "").splitlines() if line.strip()]
+if not paths or any(path not in allowed for path in paths):
+    sys.exit(1)
+
+for path in paths:
+    probe = subprocess.run(
+        ["git", "cat-file", "-e", f"HEAD:{path}"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    if probe.returncode != 0:
+        sys.exit(1)
+
+if "live/metrics.json" in paths:
+    head_raw = subprocess.check_output(["git", "show", "HEAD:live/metrics.json"], text=True)
+    head_obj = json.loads(head_raw)
+    work_obj = json.loads(Path("live/metrics.json").read_text(encoding="utf-8"))
+    head_obj.pop("generated_at", None)
+    work_obj.pop("generated_at", None)
+    if head_obj != work_obj:
+        sys.exit(1)
+
+sys.exit(0)
+PY
+  then
+    git checkout --quiet HEAD -- live
+    echo "Nothing materially new under live/ (timestamp/chart refresh only)."
+    exit 0
+  fi
+fi
+
 git commit --quiet -m "$message"
 
 for attempt in 1 2 3 4 5; do

@@ -1,0 +1,16 @@
+# Extra packages needed in an isolated virtual environment (on top of
+# requirements-lock.txt and research/comparison/requirements.txt) to train and
+# evaluate the four upstream FinRL-X ML and DRL modules in benchmark.py.
+# Kept separate from requirements-lock.txt so the scheduled live workflows
+# remain small and fast.
+cvxpy==1.9.4
+finrl==0.3.7
+gymnasium==1.4.0
+lightgbm==4.7.0
+pyportfolioopt==1.6.0
+scikit-learn==1.9.1
+scipy==1.17.1
+stable-baselines3==2.9.2
+stockstats==0.6.15
+torch==2.16.0
+xgboost==3.2.0

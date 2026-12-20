@@ -163,8 +163,35 @@ def test_carry_adjusted_sharpe_subtracts_the_reserves_own_return():
     assert carry_adjusted(curve, rising) < plain
     assert carry_adjusted(curve, None) is None
     assert carry_adjusted(curve.iloc[:2], flat) is None
+    assert carry_adjusted(curve, flat.iloc[:2]) is None
     same = pd.Series(curve["equity"].to_numpy(), index=index)
     assert carry_adjusted(curve, same) is None                      # zero excess, zero variance
+    no_source = curve.drop(columns=["source"])
+    assert carry_adjusted(no_source, flat) == pytest.approx(plain)
+
+
+def test_carry_adjusted_excludes_provisional_marks_and_unrecorded_session_gaps():
+    settled_hist = history({SESSIONS[1]: 100_000.0, SESSIONS[2]: 100_100.0, SESSIONS[3]: 100_050.0})
+    settled_only = build_equity_curve(settled_hist, SESSIONS[:4], date(2026, 11, 30))
+    with_provisional = build_equity_curve(
+        settled_hist, SESSIONS, date(2026, 11, 30), provisional={SESSIONS[4]: 100_999.0}
+    )
+    reserves = pd.Series([100.0, 100.02, 100.04, 100.06], index=pd.to_datetime(SESSIONS[1:]))
+    # An after-hours provisional equity mark must not be subtracted against a 4 pm reserve close.
+    assert carry_adjusted(with_provisional, reserves) == pytest.approx(carry_adjusted(settled_only, reserves))
+    # Fewer than three settled broker closes leaves fewer than two settled returns.
+    two_settled = build_equity_curve(
+        history({SESSIONS[1]: 100_000.0, SESSIONS[2]: 100_100.0}),
+        SESSIONS[:4],
+        date(2026, 11, 30),
+        provisional={SESSIONS[3]: 100_200.0},
+    )
+    assert carry_adjusted(two_settled, reserves) is None
+    # A missing middle session in the curve must not bridge a 2-session account return against a 1-session reserve bar.
+    gapped_hist = history({SESSIONS[1]: 100_000.0, SESSIONS[2]: 100_100.0, SESSIONS[4]: 100_200.0})
+    gapped_curve = build_equity_curve(gapped_hist, SESSIONS, date(2026, 11, 30))
+    assert len(gapped_curve) == 3
+    assert carry_adjusted(gapped_curve, reserves) is None
 
 
 def test_history_window_starts_before_the_baseline():
