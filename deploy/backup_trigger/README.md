@@ -7,8 +7,9 @@ A dropped trading slot would cost a session, so a second, independent clock
 was added before the first trading day.
 
 A systemd timer on a separate always-on machine runs `trigger.py` fifteen
-minutes after each scheduled slot. If GitHub's scheduler started a run of that
-workflow in the previous 45 minutes, it does nothing. If not, it starts the same workflow through the GitHub
+minutes after each scheduled slot. For `paper-trade`, if any non-failed `schedule` or `workflow_dispatch` run on `master`
+already started on the same UTC date at or after 15:05 UTC, later slots that day do nothing.
+For `paper-record`, if a non-failed run started in the previous 45 minutes, it does nothing. If not, it starts the same workflow through the GitHub
 API (`workflow_dispatch`, with `dry_run=false` and `origin=backup-timer` for the
 trading job, so the run journal records that the timer started it).
 

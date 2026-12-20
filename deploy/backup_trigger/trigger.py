@@ -39,6 +39,8 @@ WORKFLOW_INPUTS: Mapping[str, Mapping[str, str]] = {
 }
 # A scheduled run that ended in one of these states did not do the slot's work.
 FAILED_CONCLUSIONS = frozenset({"failure", "cancelled", "timed_out", "startup_failure", "skipped"})
+COVERING_EVENTS = frozenset({"schedule", "workflow_dispatch"})
+EARLIEST_TRADE_SLOT_UTC = (15, 5)
 EXIT_OK, EXIT_CONFIG, EXIT_API = 0, 2, 3
 
 
@@ -50,14 +52,40 @@ def parse_time(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
-def scheduled_run_covers_slot(runs: Iterable[Mapping[str, Any]], now: datetime, window_minutes: int) -> bool:
-    """True if GitHub's own scheduler started a usable run inside the window."""
-    earliest = now - timedelta(minutes=window_minutes)
+def scheduled_run_covers_slot(
+    runs: Iterable[Mapping[str, Any]],
+    now: datetime,
+    window_minutes: int,
+    workflow: str = "",
+    ref: Optional[str] = None,
+) -> bool:
+    """True if a usable scheduled or backup run already covers this slot.
+
+    For ``paper-trade``, any non-failed ``schedule`` or ``workflow_dispatch`` run
+    created on the same UTC date at or after 15:05 UTC (the earliest session
+    trade slot; earlier delayed ``schedule`` runs stand down in the workflow
+    without trading) covers the day's remaining backup slots. For ``paper-record``
+    (which has separate afternoon and evening passes), any non-failed run within
+    ``window_minutes`` covers the slot.
+    """
+    now_utc = now.astimezone(timezone.utc)
+    earliest = now_utc - timedelta(minutes=window_minutes)
     for run in runs:
-        if run.get("event") != "schedule":
+        if run.get("event") not in COVERING_EVENTS:
+            continue
+        head_branch = run.get("head_branch")
+        if ref and head_branch and head_branch != ref:
             continue
         created = run.get("created_at")
-        if not created or parse_time(created) < earliest:
+        if not created:
+            continue
+        created_utc = parse_time(created).astimezone(timezone.utc)
+        if workflow == "paper-trade":
+            if created_utc.date() != now_utc.date():
+                continue
+            if (created_utc.hour, created_utc.minute) < EARLIEST_TRADE_SLOT_UTC:
+                continue
+        elif created_utc < earliest:
             continue
         if run.get("conclusion") in FAILED_CONCLUSIONS:
             continue
@@ -118,12 +146,18 @@ def run(
     now: Optional[datetime] = None,
     request=api_request,
 ) -> str:
-    """Start ``workflow`` unless GitHub's scheduler already did. Returns what happened."""
+    """Start ``workflow`` unless a usable scheduled or backup run already covered it."""
     moment = now or datetime.now(timezone.utc)
-    if scheduled_run_covers_slot(recent_runs(repo, workflow, token, request), moment, window_minutes):
-        return "skipped: GitHub's scheduler already started this slot"
+    if scheduled_run_covers_slot(
+        recent_runs(repo, workflow, token, request),
+        moment,
+        window_minutes,
+        workflow=workflow,
+        ref=ref,
+    ):
+        return "skipped: an existing run already covers this slot"
     dispatch(repo, workflow, ref, token, request)
-    return "started: no scheduled run found for this slot"
+    return "started: no covering run found for this slot"
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

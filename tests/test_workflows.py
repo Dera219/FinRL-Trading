@@ -128,3 +128,72 @@ def test_the_stand_down_time_is_the_earliest_scheduled_slot():
     earliest = min(int(hour) * 100 + int(minute) for minute, hour, *_ in slots)
     trade = next(step for step in document["jobs"]["trade"]["steps"] if step.get("name") == "Trade")
     assert f"-lt {earliest:04d} ]" in trade["run"]
+
+
+def _init_bare_and_two_clones(tmp_path: Path):
+    remote = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "--bare", "-b", "master", str(remote)], check=True, capture_output=True)
+    clone_a = tmp_path / "a"
+    clone_b = tmp_path / "b"
+    subprocess.run(["git", "clone", str(remote), str(clone_a)], check=True, capture_output=True)
+    for key, val in [("user.name", "test"), ("user.email", "test@example.com")]:
+        subprocess.run(["git", "-C", str(clone_a), "config", key, val], check=True)
+    (clone_a / "live" / "runs").mkdir(parents=True)
+    (clone_a / "live" / "STATUS.md").write_text("init\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(clone_a), "add", "live"], check=True)
+    subprocess.run(["git", "-C", str(clone_a), "commit", "-m", "init"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(clone_a), "push", "-u", "origin", "master"], check=True, capture_output=True)
+    subprocess.run(["git", "clone", str(remote), str(clone_b)], check=True, capture_output=True)
+    (clone_b / "live" / "runs").mkdir(parents=True, exist_ok=True)
+    return remote, clone_a, clone_b
+
+
+def _run_commit_live(clone: Path, message: str) -> subprocess.CompletedProcess:
+    script = WORKFLOWS[0].parents[2] / ".github" / "scripts" / "commit-live.sh"
+    py_dir = str(Path(subprocess.check_output(["which", "python3"], text=True).strip()).parent)
+    env = {"PATH": f"{py_dir}:/usr/bin:/bin:/opt/homebrew/bin", "GITHUB_REF_NAME": "master", "COMMIT_LIVE_SLEEP_BASE": "0"}
+    return subprocess.run(
+        ["bash", str(script), message],
+        cwd=str(clone), env=env, capture_output=True, text=True, timeout=30, check=False,
+    )
+
+
+def test_commit_live_rebases_disjoint_live_updates(tmp_path):
+    _, clone_a, clone_b = _init_bare_and_two_clones(tmp_path)
+    (clone_a / "live" / "STATUS.md").write_text("updated status\n", encoding="utf-8")
+    assert _run_commit_live(clone_a, "paper: records").returncode == 0
+
+    (clone_b / "live" / "runs" / "2026-12-21.json").write_text('{"status": "traded"}\n', encoding="utf-8")
+    res = _run_commit_live(clone_b, "paper: trade run")
+    assert res.returncode == 0
+    assert (clone_b / "live" / "STATUS.md").read_text(encoding="utf-8") == "updated status\n"
+
+
+def test_commit_live_merges_concurrent_attempts_jsonl_by_line_union(tmp_path):
+    _, clone_a, clone_b = _init_bare_and_two_clones(tmp_path)
+    line_a = '{"run_at":"2026-12-21T15:20:50Z","status":"traded"}\n'
+    line_b = '{"run_at":"2026-12-21T19:39:10Z","status":"already_ran"}\n'
+    (clone_a / "live" / "runs" / "2026-12-21.attempts.jsonl").write_text(line_a, encoding="utf-8")
+    assert _run_commit_live(clone_a, "paper: trade a").returncode == 0
+
+    (clone_b / "live" / "runs" / "2026-12-21.attempts.jsonl").write_text(line_b, encoding="utf-8")
+    res = _run_commit_live(clone_b, "paper: trade b")
+    assert res.returncode == 0, res.stderr
+    merged = (clone_b / "live" / "runs" / "2026-12-21.attempts.jsonl").read_text(encoding="utf-8")
+    assert merged == line_a + line_b
+    assert "<<<<<<<" not in merged
+
+
+def test_commit_live_aborts_without_overwriting_conflicting_session_journal(tmp_path):
+    remote, clone_a, clone_b = _init_bare_and_two_clones(tmp_path)
+    (clone_a / "live" / "runs" / "2026-12-21.json").write_text('{"status": "traded"}\n', encoding="utf-8")
+    assert _run_commit_live(clone_a, "paper: trade first").returncode == 0
+
+    (clone_b / "live" / "runs" / "2026-12-21.json").write_text('{"status": "error"}\n', encoding="utf-8")
+    res = _run_commit_live(clone_b, "paper: trade late")
+    assert res.returncode == 1
+    assert "2026-12-21.json" in res.stderr
+
+    verify = tmp_path / "verify"
+    subprocess.run(["git", "clone", str(remote), str(verify)], check=True, capture_output=True)
+    assert (verify / "live" / "runs" / "2026-12-21.json").read_text(encoding="utf-8") == '{"status": "traded"}\n'

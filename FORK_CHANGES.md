@@ -203,3 +203,14 @@ research code, setting or workflow changed.
 and the settings and bar download that both research scripts repeated moved to
 `research/shared.py`. Every published research output regenerates byte for byte, at both
 trading costs. 263 tests. No strategy code, setting or workflow changed.
+
+2026-12-20: tooling and workflow hygiene only (no strategy, order-path, or
+parameter change, fingerprint still `cb0ab0eaf890`). `deploy/backup_trigger/trigger.py`
+now treats an earlier non-failed `paper-trade` run (`schedule` or
+`workflow_dispatch`) on `master` created on the same UTC date at or after 15:05
+UTC as covering the remaining 11:20 and 12:20 backup slots (while still ignoring
+delayed pre-15:05 scheduled runs that stood down without trading, and still
+retrying failed runs). `.github/scripts/commit-live.sh` merges concurrent
+append-only `live/runs/*.attempts.jsonl` rebase conflicts by ordered line union
+while still refusing to overwrite an existing session journal. Thirteen tests
+added (276).

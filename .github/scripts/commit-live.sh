@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # Commit whatever changed under live/ and push it, retrying if another job
-# pushed first. Usage: commit-live.sh "<commit message>"
+# pushed first. Append-only *.attempts.jsonl rebase conflicts are merged by
+# line union; conflicts on journals or status records abort without overwriting
+# the branch. Usage: commit-live.sh "<commit message>"
 set -euo pipefail
 
 message="${1:?commit message required}"
+branch="${GITHUB_REF_NAME:-master}"
+sleep_base="${COMMIT_LIVE_SLEEP_BASE:-5}"
 
 git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -16,17 +20,53 @@ fi
 git commit --quiet -m "$message"
 
 for attempt in 1 2 3 4 5; do
-  if git push --quiet origin "HEAD:${GITHUB_REF_NAME:-master}"; then
+  if git push --quiet origin "HEAD:${branch}"; then
     echo "Pushed on attempt ${attempt}."
     exit 0
   fi
-  sleep $((attempt * 5))
-  if ! git pull --quiet --rebase origin "${GITHUB_REF_NAME:-master}"; then
-    # Another job already committed the same file. Its version stands.
-    git rebase --abort || true
-    echo "Rebase conflict: keeping the version already on the branch." >&2
-    exit 1
+  sleep $((attempt * sleep_base))
+  if git pull --quiet --rebase origin "${branch}"; then
+    continue
   fi
+  conflicted="$(git diff --name-only --diff-filter=U || true)"
+  only_attempts=true
+  if [ -z "${conflicted}" ]; then
+    only_attempts=false
+  else
+    while IFS= read -r path; do
+      [ -z "${path}" ] && continue
+      case "${path}" in
+        live/runs/*.attempts.jsonl) ;;
+        *) only_attempts=false ;;
+      esac
+    done <<< "${conflicted}"
+  fi
+  if [ "${only_attempts}" = "true" ]; then
+    python3 - ${conflicted} << 'PY'
+import sys
+from pathlib import Path
+
+for rel in sys.argv[1:]:
+    p = Path(rel)
+    seen = []
+    seen_set = set()
+    for raw in p.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith(("<<<<<<<", "=======", ">>>>>>>", "|||||||")):
+            continue
+        if line not in seen_set:
+            seen_set.add(line)
+            seen.append(line)
+    p.write_text("\n".join(seen) + ("\n" if seen else ""), encoding="utf-8")
+PY
+    git add -- ${conflicted}
+    if GIT_EDITOR=true git rebase --continue; then
+      continue
+    fi
+  fi
+  git rebase --abort || true
+  echo "Rebase conflict in (${conflicted:-unknown}): keeping the version already on ${branch}." >&2
+  exit 1
 done
 echo "Could not push after 5 attempts." >&2
 exit 1
