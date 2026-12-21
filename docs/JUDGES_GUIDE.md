@@ -53,25 +53,27 @@ The left column quotes the challenge page. The right column says where to look.
 
 ## 3. The code in plain language
 
-The strategy is about 2,950 lines, described in the thirteen files below, under
-[src/strategies/defensive_carry/](../src/strategies/defensive_carry/). Each file
-opens with a short description of its job.
+The strategy package is about 3,000 lines across fifteen files under
+[src/strategies/defensive_carry/](../src/strategies/defensive_carry/). Each
+Python module opens with a short description of its job.
 
 | File | What it does |
 |---|---|
+| `__init__.py` | Package overview and public exports (`DefensiveCarryConfig`, `DefensiveCarryStrategy`, `load_config`). |
 | `config.yaml` | Every strategy setting, with a comment on each. A few safety limits, such as the 30% bad-price check, are constants in the code. |
 | `config.py` | Reads those settings, rejects anything out of range, and computes the fingerprint that proves they did not change. |
 | `market_data.py` | Fetches daily prices from Alpaca, adjusts them for stock splits, and looks up ex-dividend dates. |
-| `published_dividends.py` | Adds the fund issuer's published ex-dates to the broker's feed, so a dividend declared late is still stepped around. |
+| `published_ex_dates.json` | Issuer-published sector ex-dividend dates, with source metadata, read alongside the broker's dividend feed. |
+| `published_dividends.py` | Merges `published_ex_dates.json` into the broker's feed (letting the feed win within ten days), so a dividend declared late is still stepped around. |
 | `signals.py` | Decides which sector funds are eligible (price above its 200-day average) and how to weight them (less to the more volatile). |
 | `risk.py` | Sets how much of the account the sector funds may take, and cuts or closes that share if the account falls from its recent peak. |
 | `strategy.py` | Puts the pieces together and returns one target weight per fund. This is the framework's `BaseStrategy` contract. |
 | `execution.py` | Turns target weights into orders and places them through the framework's broker layer. It also holds the safety rules: paper account only, no borrowing, no short sales, no order for a fund outside the list, no second decision in one session. |
-| `live.py` | The two scheduled jobs: one trades each morning, one records the results each afternoon and evening. |
+| `live.py` | The three command-line steps used by the scheduled jobs: `trade` each morning, `record` after the close, and `check` to fail the job on any newly reported problem. |
 | `journal.py` | Writes the public record: the trade log, the equity curve, the metrics and the status report. |
 | `metrics.py` | The arithmetic for return, volatility, Sharpe, Sortino, drawdown and stability. |
 | `backtest.py` | Replays the strategy on past prices, one day at a time, using only information available on that day. |
-| `research.py` | Reproduces the two backtest tables in the design document with one command. The comparison and the trade-data study have their own scripts under `research/`. |
+| `research.py` | Reproduces the two backtest tables in the design document with one command. The rule comparison, the ML and DRL benchmark, and the trade-data study have their own scripts under `research/`. |
 
 What happens on a trading day:
 

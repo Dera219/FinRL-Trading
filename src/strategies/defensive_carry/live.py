@@ -2,16 +2,21 @@
 
     python -m src.strategies.defensive_carry.live trade [--dry-run]
     python -m src.strategies.defensive_carry.live record
+    python -m src.strategies.defensive_carry.live check [--previous PATH]
 
 ``trade`` runs once per session: it reads prices and the account, asks the
 strategy for target weights, and places the orders needed to get there. It is
-safe to run several times a day; only the first run that reaches the broker
+safe to run several times a day. Only the first run that reaches the broker
 trades, and later ones see that session's orders and stop.
 
 ``record`` runs after the close: it rebuilds the trade log, the daily equity
 curve, the metrics and the status report from the broker's records.
 
-Neither command takes any input from a person. The only manual control is a
+``check`` runs after ``record`` commits its output: it exits non-zero if
+``metrics.json`` lists a problem that was not already present in ``--previous``,
+so a new problem triggers a job failure alert once without blocking the commit.
+
+No command takes any input from a person. The only manual control is a
 kill switch: if the file ``live/HALT`` exists, ``trade`` holds positions and
 places nothing.
 

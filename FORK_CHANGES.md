@@ -13,7 +13,10 @@ what was changed. Forked at upstream commit `4409abe`.
 | `src/strategies/defensive_carry/` | The Defensive Carry strategy: configuration, data, signals, risk overlay, backtest, execution, journal, command line |
 | `tests/` | The test suite (the upstream repository has none) |
 | `docs/DEFENSIVE_CARRY.md` | Design, reasoning, backtest and limits |
+| `docs/JUDGES_GUIDE.md` | Rules-to-evidence table, ten-minute browser check, and plain-language file tour |
+| `research/` | Reproducible comparisons against the framework's rule (`comparison/`), ML and DRL (`ml_drl_benchmark/`) strategies, plus the market trade-data study (`trade_data/`) |
 | `.github/workflows/`, `.github/scripts/` | CI, the daily paper-trading job and the daily record job |
+| `deploy/backup_trigger/` | External timer and dispatch script covering delayed GitHub Actions cron slots |
 | `live/` | Trade log, equity curve, run journals and status, written by the workflows |
 | `src/utils/logging_utils.py` | `setup_logging`. `src/main.py` imported this module but it did not exist |
 | `requirements.txt` | Exact pinned versions for the strategy, its jobs and its tests |
@@ -236,3 +239,8 @@ fingerprint still `cb0ab0eaf890`):
   found and shimmed without editing upstream files. `docs/DEFENSIVE_CARRY.md`
   also states `signals.portfolio_volatility`'s `allocated * 0.25%` scaling when
   fewer than four sectors qualify under the 30% cap. Seven tests added (283).
+- Docstrings and inventory tables only: synced the module summary in
+  `src/strategies/defensive_carry/__init__.py`, the `check` subcommand usage in
+  `src/strategies/defensive_carry/live.py`, the fifteen-file package table in
+  `docs/JUDGES_GUIDE.md`, and the top `Added` index in this file. Zero
+  executable statements or parameters changed (fingerprint still `cb0ab0eaf890`).
