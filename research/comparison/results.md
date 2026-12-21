@@ -151,7 +151,7 @@ risk:
 
 ## What could not be run
 
-**ML and RL strategies: not run.** In the repository's own environment (`.venv`) none
+**ML and RL strategies: not run in this environment (benchmarked separately in [`../ml_drl_benchmark/results.md`](../ml_drl_benchmark/results.md)).** In the repository's own environment (`.venv`) none
 of the four modules can be imported:
 
 - `src/strategies/ml_strategy.py`: `ModuleNotFoundError: No module named 'sklearn'`
@@ -159,14 +159,17 @@ of the four modules can be imported:
 - `src/strategies/rl_model.py`: `ModuleNotFoundError: No module named 'torch'`
 - `src/strategies/fundamental_portfolio_drl.py`: `ModuleNotFoundError: No module named 'pypfopt'`
 
-`requirements.txt` installs only what Defensive Carry needs; scikit-learn, lightgbm,
+`requirements.txt` installs only what Defensive Carry needs, while scikit-learn, lightgbm,
 xgboost, torch and yfinance are listed in `requirements-full.txt`, which is not
 installed. Installing them into `.venv` would have changed the repository, which this
 study was not allowed to do. Two further gaps would remain after installing them:
 `data/fundamental_data_full.csv` (715 tickers) ends at fiscal quarter
 2026-03-31, before the end of the window, and the repository holds no daily prices
-for those tickers, so a backtest of the picks would need a large download that was out of scope.
-No ML or RL figure appears anywhere in this note.
+for those tickers, so a backtest of the picks would need a large download that was out of scope here.
+No ML or RL figure appears in this note. A follow-up study in
+[`../ml_drl_benchmark/results.md`](../ml_drl_benchmark/results.md) runs all four modules
+in an isolated environment on the 25 stocks with complete daily bars and point-in-time
+quarterly fundamentals over the same 980-session window at 2 bps and 10 bps.
 
 **`tsmomsignal.py` as shipped does not run on the pinned pandas (3.1.1).** Calling
 `TSMOMSignalEngine.generate_signal_one_ticker` raises:

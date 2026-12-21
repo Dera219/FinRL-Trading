@@ -239,8 +239,13 @@ fingerprint still `cb0ab0eaf890`):
   found and shimmed without editing upstream files. `docs/DEFENSIVE_CARRY.md`
   also states `signals.portfolio_volatility`'s `allocated * 0.25%` scaling when
   fewer than four sectors qualify under the 30% cap. Seven tests added (283).
-- Docstrings and inventory tables only: synced the module summary in
-  `src/strategies/defensive_carry/__init__.py`, the `check` subcommand usage in
-  `src/strategies/defensive_carry/live.py`, the fifteen-file package table in
-  `docs/JUDGES_GUIDE.md`, and the top `Added` index in this file. Zero
-  executable statements or parameters changed (fingerprint still `cb0ab0eaf890`).
+- Docstrings, cross-references, and inventory tables only: synced the module
+  summary in `src/strategies/defensive_carry/__init__.py`, the `check`
+  subcommand usage in `src/strategies/defensive_carry/live.py`, the scope and
+  four-variant docstrings in `src/strategies/defensive_carry/research.py` and
+  `research/shared.py`, the fifteen-file package table in `docs/JUDGES_GUIDE.md`,
+  the `0.2%` cash-buffer reserve top-up description in `docs/DEFENSIVE_CARRY.md`,
+  the cross-reference from `research/comparison/results.md` to
+  `research/ml_drl_benchmark/results.md`, and the top `Added` index in this file.
+  Zero executable statements or parameters changed (fingerprint still
+  `cb0ab0eaf890`).

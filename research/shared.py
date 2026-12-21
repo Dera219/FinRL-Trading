@@ -1,4 +1,4 @@
-"""What the two studies have in common: their pinned settings and their bar download."""
+"""Shared helpers for the studies under research/: the pinned 0.5% configuration and the Alpaca bar download."""
 
 from __future__ import annotations
 
@@ -14,9 +14,9 @@ STUDY_FINGERPRINT = "71b014db16d8"
 
 
 def study_config() -> DefensiveCarryConfig:
-    """The settings both studies were run on (live from 1 to 11 December 2026).
+    """The settings the pinned comparison and trade-data studies were run on (live from 1 to 11 December 2026).
 
-    The live configuration has changed since; pinning the settings keeps the
+    The live configuration has changed since, and pinning these settings keeps the
     published results reproducible.
     """
     config = dataclasses.replace(

@@ -143,9 +143,13 @@ to `allocated * 0.25%`. The orders then depend on the positions actually held.
 Each risk control can only make the sleeve smaller.
 
 Two execution thresholds keep small orders out: a sleeve name trades only when
-it is 0.0625% of equity off target, the reserve only when cash exceeds the 0.2%
-buffer by a further 0.1% of equity, and no rebalancing order is smaller than
-$25 (a name leaving the sleeve is always sold).
+it is 0.0625% of equity off target, idle cash is swept into the reserve only
+when cash exceeds the 0.2% buffer by at least 0.1% of equity, and no
+rebalancing or sweep order is smaller than $25 (a name leaving the sleeve is
+always sold). Conversely, whenever cash after planned sleeve trades sits below
+the 0.2% buffer, the planner sells enough of the reserve to restore the buffer
+plus 0.05% of equity (about $50 on a $100,000 account), even on a session with
+no sleeve trades.
 
 ### What of FinRL-X is used
 
@@ -228,8 +232,9 @@ Method, so the numbers can be judged:
 - Three things differ from live and are not modelled. The live run trades in
   the morning (about 10:20 in practice) on live prices. Its drawdown governor
   also sees the account's equity at that moment; the backtest's sees equity up
-  to D-1. And the live run adds to the reserve only when idle cash passes a
-  threshold, while the backtest resets the reserve to the exact residual daily.
+  to D-1. And the live run buys or tops up from the reserve only when cash
+  crosses its buffer thresholds, while the backtest resets the reserve to the
+  exact residual daily.
 - Every trade pays 2 basis points.
 - Prices are split-adjusted from the corporate-actions record and are not
   dividend-adjusted.

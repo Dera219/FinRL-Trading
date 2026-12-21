@@ -1,4 +1,4 @@
-"""Reproduce every backtest figure quoted in the documentation.
+"""Reproduce the two Defensive Carry backtest tables and chart under docs/backtest.
 
     python -m src.strategies.defensive_carry.research                 # headline table
     python -m src.strategies.defensive_carry.research --ablations     # plus the ablations
@@ -9,7 +9,9 @@ with a 15 minute delay), split-adjusts them, and replays the packaged
 configuration through ``backtest.run_backtest``: the same code path the live
 runner uses. With ``--output-dir`` it also writes the tables, every variant's
 daily equity and a chart, which is how the files under ``docs/backtest`` were
-made, so the figures can be checked without an Alpaca account.
+made, so the figures can be checked without an Alpaca account. The rule
+comparison, the ML and DRL benchmark, and the trade-data study quoted in
+``docs/DEFENSIVE_CARRY.md`` have their own reproducible scripts under ``research/``.
 
 Two periods are reported, and the difference between them matters:
 
@@ -159,8 +161,9 @@ def describe(label: str, equity: pd.Series, reserve: Optional[pd.Series] = None,
 def variants(config: DefensiveCarryConfig, ablations: bool) -> Dict[str, DefensiveCarryConfig]:
     """The configured strategy and, optionally, variants that each remove or change one thing.
 
-    The first three variants are the settings this entry has used or considered,
-    riskiest first, so the effect of each lowering of the risk target can be seen.
+    The first four ablation rows are the earlier risk-target settings this entry
+    has used or considered, riskiest first, so the effect of each lowering of the
+    risk target can be seen.
     """
     table = {HEADLINE: config}
     if ablations:

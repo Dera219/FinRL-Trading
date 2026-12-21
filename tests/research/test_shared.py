@@ -1,4 +1,4 @@
-"""What the two studies share: their pinned settings, their keys and their bar download."""
+"""Shared helpers for the pinned research studies: settings, keys and bar download."""
 
 from __future__ import annotations
 
