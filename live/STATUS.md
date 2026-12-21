@@ -1,18 +1,18 @@
-# Daily status: 2026-12-18
+# Daily status: 2026-12-21
 
-Session 5 of 30. Strategy `defensive_carry` v1.1.0, config `cb0ab0eaf890`.
+Session 6 of 30. Strategy `defensive_carry` v1.1.0, config `cb0ab0eaf890`.
 
 | | |
 |---|---|
-| Equity | $99,895.08 (provisional) |
-| Day | +0.040% |
-| Since start | +0.040% (from $99,854.64) |
+| Equity | $99,922.99 (provisional) |
+| Day | +0.028% |
+| Since start | +0.068% (from $99,854.64) |
 | Drawdown now / max | 0.000% / 0.024% |
-| Sharpe (0% risk-free) | 5.82 |
-| Sharpe (net of the reserve's yield) | -3.60 |
-| Sortino | 16.18 |
-| Annualised volatility | 0.35% |
-| Days up | 60% |
+| Sharpe (0% risk-free) | 8.48 |
+| Sharpe (net of the reserve's yield) | -3.13 |
+| Sortino | 24.96 |
+| Annualised volatility | 0.34% |
+| Days up | 67% |
 
 ## Problems
 
@@ -20,20 +20,29 @@ None.
 
 ## Last trading run
 
-2026-12-18: **traded** (4 orders filled)
-Sleeve 0.00% of equity, sleeve volatility estimate 0.0%, drawdown governor normal.
+2026-12-21: **traded** (7 orders filled)
+Sleeve 1.60% of equity, sleeve volatility estimate 15.7%, drawdown governor normal.
 
 ## Positions
 
 | Symbol | Quantity | Value | Weight |
 |---|---:|---:|---:|
-| BOXX | 834.4084 | $99,695.12 | 99.80% |
+| BOXX | 820.6522 | $98,074.75 | 98.15% |
+| XLRE | 7.4800 | $328.75 | 0.33% |
+| XLP | 3.2484 | $283.72 | 0.28% |
+| XLF | 5.0774 | $279.26 | 0.28% |
+| XLV | 1.4765 | $262.81 | 0.26% |
+| XLC | 1.9360 | $223.15 | 0.22% |
+| XLY | 1.8696 | $220.36 | 0.22% |
 
-## Orders on 2026-12-18
+## Orders on 2026-12-21
 
 | Symbol | Side | Filled | Price | Status |
 |---|---|---:|---:|---|
-| XLP | sell | 5.0684 | $88.9200 | filled |
-| XLRE | sell | 10.5489 | $44.5500 | filled |
-| XLV | sell | 2.5247 | $177.4940 | filled |
-| BOXX | buy | 11.8720 | $119.4800 | filled |
+| BOXX | sell | 13.7562 | $119.4900 | filled |
+| XLC | buy | 1.9360 | $115.9100 | filled |
+| XLF | buy | 5.0774 | $54.7000 | filled |
+| XLP | buy | 3.2484 | $86.9600 | filled |
+| XLRE | buy | 7.4800 | $43.7600 | filled |
+| XLV | buy | 1.4765 | $177.0200 | filled |
+| XLY | buy | 1.8696 | $117.7600 | filled |
