@@ -32,6 +32,11 @@
     "UNP",
     "XOM"
   ],
+  "drl_l1_from_uniform_25": {
+    "ppo": 0.002818,
+    "a2c": 0.272539,
+    "ensemble": 0.407936
+  },
   "costs": {
     "2bps": {
       "stats": {
@@ -263,6 +268,25 @@
           "w_dd_med": 0.026067793952036178,
           "w_dd_worst": 0.14235975859477357
         },
+        "Equal-weight 25 single stocks (monthly rebalance)": {
+          "sessions": 980,
+          "cagr": 0.21294820217383448,
+          "vol": 0.1374651524845485,
+          "sharpe0": 1.4734048283478958,
+          "sharpe_tbill": 1.1372808557263445,
+          "sortino0": 2.2088230979297117,
+          "maxdd": 0.1683453934723299,
+          "r2": 0.9676031190301233,
+          "w_count": 951,
+          "w_up": 0.7676130389064143,
+          "w_worst": -0.14418083501529888,
+          "w_sharpe_med": 2.3037213324262047,
+          "w_sharpe_p05": -2.43687897043111,
+          "w_sharpe_p95": 5.816415358210064,
+          "w_sharpe_undefined": 0,
+          "w_dd_med": 0.027371195428392947,
+          "w_dd_worst": 0.14458924700001696
+        },
         "SPY buy-and-hold": {
           "sessions": 980,
           "cagr": 0.18138031700688062,
@@ -418,6 +442,13 @@
           "dd_ties": 0.0,
           "ret_beats": 0.7371188222923238
         },
+        "Equal-weight 25 single stocks (monthly rebalance)": {
+          "sharpe_beats": 0.0,
+          "sharpe_compared": 951,
+          "dd_beats": 0.0,
+          "dd_ties": 0.0,
+          "ret_beats": 0.7392218717139852
+        },
         "SPY buy-and-hold": {
           "sharpe_beats": 0.0031545741324921135,
           "sharpe_compared": 951,
@@ -460,6 +491,7 @@
         "FinRL DRL Portfolio (PPO, walk-forward weekly)": "annual walk-forward 3y train, StockPortfolioEnv, 25 stocks (207 rebalances), turnover 1.6x/yr",
         "FinRL DRL Portfolio (A2C, walk-forward weekly)": "annual walk-forward 3y train, StockPortfolioEnv, 25 stocks (207 rebalances), turnover 1.7x/yr",
         "FinRL DRL Ensemble (rl_model.py best of A2C/PPO/DDPG)": "val-selected (2023:A2C, 2024:DDPG, 2025:DDPG, 2026:DDPG), 25 stocks (207 rebalances), turnover 1.9x/yr",
+        "Equal-weight 25 single stocks (monthly rebalance)": "same 25-stock ML/DRL universe, turnover 0.9x/yr",
         "SPY buy-and-hold": "turnover 0.3x/yr",
         "Equal-weight 11 sector SPDRs (monthly rebalance)": "turnover 0.6x/yr",
         "60/40 SPY/BOXX (monthly rebalance)": "turnover 0.4x/yr",
@@ -696,6 +728,25 @@
           "w_dd_med": 0.026099895503449932,
           "w_dd_worst": 0.1425060159636462
         },
+        "Equal-weight 25 single stocks (monthly rebalance)": {
+          "sessions": 980,
+          "cagr": 0.21204348339249135,
+          "vol": 0.13746738288903299,
+          "sharpe0": 1.4679510707478889,
+          "sharpe_tbill": 1.1318263330695635,
+          "sortino0": 2.200318644034694,
+          "maxdd": 0.1685274172449721,
+          "r2": 0.9674318326225282,
+          "w_count": 951,
+          "w_up": 0.7676130389064143,
+          "w_worst": -0.1442650105643285,
+          "w_sharpe_med": 2.2972547194211463,
+          "w_sharpe_p05": -2.4392188547799982,
+          "w_sharpe_p95": 5.810987690127429,
+          "w_sharpe_undefined": 0,
+          "w_dd_med": 0.027416010755796028,
+          "w_dd_worst": 0.1446733823789914
+        },
         "SPY buy-and-hold": {
           "sessions": 980,
           "cagr": 0.1811371693075512,
@@ -851,6 +902,13 @@
           "dd_ties": 0.0,
           "ret_beats": 0.7381703470031545
         },
+        "Equal-weight 25 single stocks (monthly rebalance)": {
+          "sharpe_beats": 0.0,
+          "sharpe_compared": 951,
+          "dd_beats": 0.0,
+          "dd_ties": 0.0,
+          "ret_beats": 0.7423764458464774
+        },
         "SPY buy-and-hold": {
           "sharpe_beats": 0.0031545741324921135,
           "sharpe_compared": 951,
@@ -893,9 +951,446 @@
         "FinRL DRL Portfolio (PPO, walk-forward weekly)": "annual walk-forward 3y train, StockPortfolioEnv, 25 stocks (207 rebalances), turnover 1.6x/yr",
         "FinRL DRL Portfolio (A2C, walk-forward weekly)": "annual walk-forward 3y train, StockPortfolioEnv, 25 stocks (207 rebalances), turnover 1.7x/yr",
         "FinRL DRL Ensemble (rl_model.py best of A2C/PPO/DDPG)": "val-selected (2023:A2C, 2024:DDPG, 2025:DDPG, 2026:DDPG), 25 stocks (207 rebalances), turnover 1.9x/yr",
+        "Equal-weight 25 single stocks (monthly rebalance)": "same 25-stock ML/DRL universe, turnover 0.9x/yr",
         "SPY buy-and-hold": "turnover 0.3x/yr",
         "Equal-weight 11 sector SPDRs (monthly rebalance)": "turnover 0.6x/yr",
         "60/40 SPY/BOXX (monthly rebalance)": "turnover 0.4x/yr",
+        "BOXX alone": "turnover 0.3x/yr"
+      }
+    }
+  },
+  "vol_matched_025": {
+    "2bps": {
+      "stats": {
+        "Defensive Carry v1.1.0 (live 0.25% vol, cb0ab0eaf890)": {
+          "sessions": 980,
+          "cagr": 0.04649494390429987,
+          "vol": 0.004457713458493324,
+          "sharpe0": 10.198155095286253,
+          "sharpe_tbill": -0.15145803101221497,
+          "sortino0": 24.397764577738034,
+          "maxdd": 0.001885845176121892,
+          "r2": 0.995283947309785,
+          "w_count": 951,
+          "w_up": 1.0,
+          "w_worst": 0.001432223365829266,
+          "w_sharpe_med": 11.256191352965702,
+          "w_sharpe_p05": 5.504579639609521,
+          "w_sharpe_p95": 16.548373308388445,
+          "w_sharpe_undefined": 0,
+          "w_dd_med": 0.0004025057328075343,
+          "w_dd_worst": 0.001885845176121892
+        },
+        "BOXX + 0.25% vol FinRL DRL Ensemble": {
+          "sessions": 980,
+          "cagr": 0.04871576852845361,
+          "vol": 0.004403832937669233,
+          "sharpe0": 10.80434090265397,
+          "sharpe_tbill": 0.2777838890602213,
+          "sortino0": 27.229791043387568,
+          "maxdd": 0.0014342568494091212,
+          "r2": 0.9969538696087064,
+          "w_count": 951,
+          "w_up": 1.0,
+          "w_worst": 0.002037407524857038,
+          "w_sharpe_med": 12.036040290316315,
+          "w_sharpe_p05": 5.952289178840809,
+          "w_sharpe_p95": 17.80055498247703,
+          "w_sharpe_undefined": 0,
+          "w_dd_med": 0.00036982910613969633,
+          "w_dd_worst": 0.0014342568494091212
+        },
+        "BOXX + 0.25% vol FinRL DRL PPO": {
+          "sessions": 980,
+          "cagr": 0.04871149310527323,
+          "vol": 0.00440298717984046,
+          "sharpe0": 10.805489345773296,
+          "sharpe_tbill": 0.27706409442067814,
+          "sortino0": 26.975486612977722,
+          "maxdd": 0.001440295680524617,
+          "r2": 0.9967464008833471,
+          "w_count": 951,
+          "w_up": 1.0,
+          "w_worst": 0.002119078873098923,
+          "w_sharpe_med": 12.18594770168442,
+          "w_sharpe_p05": 5.921454573155033,
+          "w_sharpe_p95": 17.54659774977088,
+          "w_sharpe_undefined": 0,
+          "w_dd_med": 0.0003703608790933677,
+          "w_dd_worst": 0.001440295680524617
+        },
+        "BOXX + 0.25% vol FinRL DRL A2C": {
+          "sessions": 980,
+          "cagr": 0.048603409397240505,
+          "vol": 0.004398845473044401,
+          "sharpe0": 10.792223798381396,
+          "sharpe_tbill": 0.25617023842673176,
+          "sortino0": 26.7564341454257,
+          "maxdd": 0.001442261347594842,
+          "r2": 0.9969328207960604,
+          "w_count": 951,
+          "w_up": 1.0,
+          "w_worst": 0.002124424276795711,
+          "w_sharpe_med": 12.171785417615148,
+          "w_sharpe_p05": 5.918211611838024,
+          "w_sharpe_p95": 17.642204973394307,
+          "w_sharpe_undefined": 0,
+          "w_dd_med": 0.0003584971976512419,
+          "w_dd_worst": 0.001442261347594842
+        },
+        "BOXX + 0.25% vol FinRL-X ML Stock Selection (equal weight, PIT)": {
+          "sessions": 980,
+          "cagr": 0.048142362979199715,
+          "vol": 0.004020485794861761,
+          "sharpe0": 11.698058520270308,
+          "sharpe_tbill": 0.17832382550533585,
+          "sortino0": 31.479535655993,
+          "maxdd": 0.0012087242456595426,
+          "r2": 0.9957200037752062,
+          "w_count": 951,
+          "w_up": 1.0,
+          "w_worst": 0.002905763433582065,
+          "w_sharpe_med": 12.821635046682742,
+          "w_sharpe_p05": 7.16877065504568,
+          "w_sharpe_p95": 18.326615610524634,
+          "w_sharpe_undefined": 0,
+          "w_dd_med": 0.000331134911978781,
+          "w_dd_worst": 0.0012087242456595426
+        },
+        "BOXX + 0.25% vol Equal-weight 25 single stocks": {
+          "sessions": 980,
+          "cagr": 0.04870866771224236,
+          "vol": 0.004402913262547889,
+          "sharpe0": 10.80505865804598,
+          "sharpe_tbill": 0.27652232163361684,
+          "sortino0": 26.971759753428582,
+          "maxdd": 0.0014392672684049312,
+          "r2": 0.9967460145678533,
+          "w_count": 951,
+          "w_up": 1.0,
+          "w_worst": 0.002119959552590256,
+          "w_sharpe_med": 12.184174518532105,
+          "w_sharpe_p05": 5.922343999266998,
+          "w_sharpe_p95": 17.545020471447273,
+          "w_sharpe_undefined": 0,
+          "w_dd_med": 0.00037021237535961316,
+          "w_dd_worst": 0.0014392672684049312
+        },
+        "BOXX + 0.25% vol SPY": {
+          "sessions": 980,
+          "cagr": 0.047789373657185275,
+          "vol": 0.004430206090848152,
+          "sharpe0": 10.5405281023272,
+          "sharpe_tbill": 0.09808467485788269,
+          "sortino0": 25.90401797244798,
+          "maxdd": 0.0013284309136200045,
+          "r2": 0.9959085652885382,
+          "w_count": 951,
+          "w_up": 1.0,
+          "w_worst": 0.0020782289883831684,
+          "w_sharpe_med": 11.805950513285644,
+          "w_sharpe_p05": 5.903787779387889,
+          "w_sharpe_p95": 17.19173004817552,
+          "w_sharpe_undefined": 0,
+          "w_dd_med": 0.0003781782660114974,
+          "w_dd_worst": 0.0013284309136200045
+        },
+        "BOXX alone": {
+          "sessions": 980,
+          "cagr": 0.045893627858315966,
+          "vol": 0.0039698683792354465,
+          "sharpe0": 11.306050779272253,
+          "sharpe_tbill": -0.2926725486389868,
+          "sortino0": 23.953342217395445,
+          "maxdd": 0.002582311168495832,
+          "r2": 0.9971813079865947,
+          "w_count": 951,
+          "w_up": 1.0,
+          "w_worst": 0.0027790643816580918,
+          "w_sharpe_med": 12.83449721371049,
+          "w_sharpe_p05": 7.968783004617826,
+          "w_sharpe_p95": 18.386615054723826,
+          "w_sharpe_undefined": 0,
+          "w_dd_med": 0.00026624068157621306,
+          "w_dd_worst": 0.002582311168495832
+        }
+      },
+      "head_to_head_vs_live_v110": {
+        "BOXX + 0.25% vol FinRL DRL Ensemble": {
+          "sharpe_beats": 0.7266035751840169,
+          "sharpe_compared": 951,
+          "dd_beats": 0.7150368033648791,
+          "dd_ties": 0.0,
+          "ret_beats": 0.7623554153522608
+        },
+        "BOXX + 0.25% vol FinRL DRL PPO": {
+          "sharpe_beats": 0.7539432176656151,
+          "sharpe_compared": 951,
+          "dd_beats": 0.6929547844374343,
+          "dd_ties": 0.0,
+          "ret_beats": 0.7823343848580442
+        },
+        "BOXX + 0.25% vol FinRL DRL A2C": {
+          "sharpe_beats": 0.7276550998948476,
+          "sharpe_compared": 951,
+          "dd_beats": 0.619348054679285,
+          "dd_ties": 0.0,
+          "ret_beats": 0.7665615141955836
+        },
+        "BOXX + 0.25% vol FinRL-X ML Stock Selection (equal weight, PIT)": {
+          "sharpe_beats": 0.8264984227129337,
+          "sharpe_compared": 951,
+          "dd_beats": 0.7613038906414301,
+          "dd_ties": 0.0,
+          "ret_beats": 0.6424815983175605
+        },
+        "BOXX + 0.25% vol Equal-weight 25 single stocks": {
+          "sharpe_beats": 0.7549947423764458,
+          "sharpe_compared": 951,
+          "dd_beats": 0.6929547844374343,
+          "dd_ties": 0.0,
+          "ret_beats": 0.7791798107255521
+        },
+        "BOXX + 0.25% vol SPY": {
+          "sharpe_beats": 0.6698212407991588,
+          "sharpe_compared": 951,
+          "dd_beats": 0.650893796004206,
+          "dd_ties": 0.0,
+          "ret_beats": 0.6614090431125131
+        },
+        "BOXX alone": {
+          "sharpe_beats": 0.7739221871713985,
+          "sharpe_compared": 951,
+          "dd_beats": 0.8128286014721346,
+          "dd_ties": 0.0,
+          "ret_beats": 0.4185068349106204
+        }
+      },
+      "notes": {
+        "Defensive Carry v1.1.0 (live 0.25% vol, cb0ab0eaf890)": "sleeve avg 2.1%, turnover 1.8x/yr",
+        "BOXX + 0.25% vol FinRL DRL Ensemble": "DRL Ensemble sleeve, sleeve avg 2.0%, turnover 1.0x/yr",
+        "BOXX + 0.25% vol FinRL DRL PPO": "DRL PPO sleeve, sleeve avg 2.0%, turnover 1.0x/yr",
+        "BOXX + 0.25% vol FinRL DRL A2C": "DRL A2C sleeve, sleeve avg 2.0%, turnover 1.0x/yr",
+        "BOXX + 0.25% vol FinRL-X ML Stock Selection (equal weight, PIT)": "ML equal-weight (10% cap leaves 30-40% unallocated), sleeve avg 0.8%, turnover 0.9x/yr",
+        "BOXX + 0.25% vol Equal-weight 25 single stocks": "same 25-stock universe 1/N control, sleeve avg 2.0%, turnover 1.0x/yr",
+        "BOXX + 0.25% vol SPY": "SPY sleeve, sleeve avg 1.8%, turnover 1.0x/yr",
+        "BOXX alone": "turnover 0.3x/yr"
+      }
+    },
+    "10bps": {
+      "stats": {
+        "Defensive Carry v1.1.0 (live 0.25% vol, cb0ab0eaf890)": {
+          "sessions": 980,
+          "cagr": 0.04499904131173471,
+          "vol": 0.004558530941054112,
+          "sharpe0": 9.658855176071764,
+          "sharpe_tbill": -0.42858856900954484,
+          "sortino0": 21.402806144341906,
+          "maxdd": 0.0019333988403843483,
+          "r2": 0.9953798024871149,
+          "w_count": 951,
+          "w_up": 1.0,
+          "w_worst": 0.0012041423520368078,
+          "w_sharpe_med": 11.025300495423023,
+          "w_sharpe_p05": 4.778126181063072,
+          "w_sharpe_p95": 16.315500616473535,
+          "w_sharpe_undefined": 0,
+          "w_dd_med": 0.00041239503187151527,
+          "w_dd_worst": 0.0019333988403843483
+        },
+        "BOXX + 0.25% vol FinRL DRL Ensemble": {
+          "sessions": 980,
+          "cagr": 0.04785564105426765,
+          "vol": 0.004504588335636231,
+          "sharpe0": 10.380593124019946,
+          "sharpe_tbill": 0.1084393791942539,
+          "sortino0": 24.164744187579906,
+          "maxdd": 0.0018326219134501276,
+          "r2": 0.9971785207696764,
+          "w_count": 951,
+          "w_up": 1.0,
+          "w_worst": 0.0020056345022243516,
+          "w_sharpe_med": 11.869423072179906,
+          "w_sharpe_p05": 5.522224307457012,
+          "w_sharpe_p95": 17.74352936082679,
+          "w_sharpe_undefined": 0,
+          "w_dd_med": 0.00036992295377402673,
+          "w_dd_worst": 0.0018326219134501276
+        },
+        "BOXX + 0.25% vol FinRL DRL PPO": {
+          "sessions": 980,
+          "cagr": 0.04785954560879535,
+          "vol": 0.004502133179370162,
+          "sharpe0": 10.387079356680463,
+          "sharpe_tbill": 0.10925170493444258,
+          "sortino0": 24.0242346403904,
+          "maxdd": 0.0018077625604818737,
+          "r2": 0.9969677513433165,
+          "w_count": 951,
+          "w_up": 1.0,
+          "w_worst": 0.0020876706630621467,
+          "w_sharpe_med": 12.08317148328248,
+          "w_sharpe_p05": 5.543647474049559,
+          "w_sharpe_p95": 17.502721349709905,
+          "w_sharpe_undefined": 0,
+          "w_dd_med": 0.0003791305894708108,
+          "w_dd_worst": 0.0018077625604818737
+        },
+        "BOXX + 0.25% vol FinRL DRL A2C": {
+          "sessions": 980,
+          "cagr": 0.047745305762928014,
+          "vol": 0.004498379352423051,
+          "sharpe0": 10.371501793152545,
+          "sharpe_tbill": 0.08756181691443775,
+          "sortino0": 23.839703959800758,
+          "maxdd": 0.0018128310958217542,
+          "r2": 0.9971331218988342,
+          "w_count": 951,
+          "w_up": 1.0,
+          "w_worst": 0.0020919947907316327,
+          "w_sharpe_med": 12.056212789145969,
+          "w_sharpe_p05": 5.490299030149238,
+          "w_sharpe_p95": 17.607818583881684,
+          "w_sharpe_undefined": 0,
+          "w_dd_med": 0.00036992295377402673,
+          "w_dd_worst": 0.0018128310958217542
+        },
+        "BOXX + 0.25% vol FinRL-X ML Stock Selection (equal weight, PIT)": {
+          "sessions": 980,
+          "cagr": 0.04736247148339734,
+          "vol": 0.004129778113532807,
+          "sharpe0": 11.208311214715659,
+          "sharpe_tbill": 0.015444672920747037,
+          "sortino0": 27.158743981403187,
+          "maxdd": 0.0018177092223362612,
+          "r2": 0.9961036853321584,
+          "w_count": 951,
+          "w_up": 1.0,
+          "w_worst": 0.002882633723446215,
+          "w_sharpe_med": 12.72428957923218,
+          "w_sharpe_p05": 6.520613535616183,
+          "w_sharpe_p95": 18.30618378358414,
+          "w_sharpe_undefined": 0,
+          "w_dd_med": 0.0003475797054086627,
+          "w_dd_worst": 0.0018177092223362612
+        },
+        "BOXX + 0.25% vol Equal-weight 25 single stocks": {
+          "sessions": 980,
+          "cagr": 0.047856935817363055,
+          "vol": 0.004502055404951295,
+          "sharpe0": 10.38670540347494,
+          "sharpe_tbill": 0.10875844624596999,
+          "sortino0": 24.021564980566648,
+          "maxdd": 0.0018076335369452412,
+          "r2": 0.9969674133661268,
+          "w_count": 951,
+          "w_up": 1.0,
+          "w_worst": 0.0020885839566855413,
+          "w_sharpe_med": 12.079059858129122,
+          "w_sharpe_p05": 5.544287845475721,
+          "w_sharpe_p95": 17.501271894256565,
+          "w_sharpe_undefined": 0,
+          "w_dd_med": 0.00037899847317413027,
+          "w_dd_worst": 0.0018076335369452412
+        },
+        "BOXX + 0.25% vol SPY": {
+          "sessions": 980,
+          "cagr": 0.04696614300261959,
+          "vol": 0.004526830809422048,
+          "sharpe0": 10.14197564251493,
+          "sharpe_tbill": -0.06064401951709126,
+          "sortino0": 23.21551566579904,
+          "maxdd": 0.0017714306056627604,
+          "r2": 0.9961706434448494,
+          "w_count": 951,
+          "w_up": 1.0,
+          "w_worst": 0.0020540373089132924,
+          "w_sharpe_med": 11.691420781606368,
+          "w_sharpe_p05": 5.31927195061756,
+          "w_sharpe_p95": 17.124170552693126,
+          "w_sharpe_undefined": 0,
+          "w_dd_med": 0.00038293555360247034,
+          "w_dd_worst": 0.0017714306056627604
+        },
+        "BOXX alone": {
+          "sessions": 980,
+          "cagr": 0.04567836557089233,
+          "vol": 0.004010006263279522,
+          "sharpe0": 11.14158339503714,
+          "sharpe_tbill": -0.3342823498706185,
+          "sortino0": 23.0471213846407,
+          "maxdd": 0.002582311168495832,
+          "r2": 0.9971826694231701,
+          "w_count": 951,
+          "w_up": 1.0,
+          "w_worst": 0.002779064381658758,
+          "w_sharpe_med": 12.834497213712297,
+          "w_sharpe_p05": 7.95957755502854,
+          "w_sharpe_p95": 18.386615054725276,
+          "w_sharpe_undefined": 0,
+          "w_dd_med": 0.00026624068157610203,
+          "w_dd_worst": 0.002582311168495832
+        }
+      },
+      "head_to_head_vs_live_v110": {
+        "BOXX + 0.25% vol FinRL DRL Ensemble": {
+          "sharpe_beats": 0.7707676130389064,
+          "sharpe_compared": 951,
+          "dd_beats": 0.7171398527865405,
+          "dd_ties": 0.0010515247108307045,
+          "ret_beats": 0.7991587802313355
+        },
+        "BOXX + 0.25% vol FinRL DRL PPO": {
+          "sharpe_beats": 0.7844374342797056,
+          "sharpe_compared": 951,
+          "dd_beats": 0.6824395373291272,
+          "dd_ties": 0.0010515247108307045,
+          "ret_beats": 0.8212407991587802
+        },
+        "BOXX + 0.25% vol FinRL DRL A2C": {
+          "sharpe_beats": 0.7707676130389064,
+          "sharpe_compared": 951,
+          "dd_beats": 0.6424815983175605,
+          "dd_ties": 0.0010515247108307045,
+          "ret_beats": 0.8096740273396424
+        },
+        "BOXX + 0.25% vol FinRL-X ML Stock Selection (equal weight, PIT)": {
+          "sharpe_beats": 0.8443743427970557,
+          "sharpe_compared": 951,
+          "dd_beats": 0.7665615141955836,
+          "dd_ties": 0.0010515247108307045,
+          "ret_beats": 0.6845425867507886
+        },
+        "BOXX + 0.25% vol Equal-weight 25 single stocks": {
+          "sharpe_beats": 0.7833859095688749,
+          "sharpe_compared": 951,
+          "dd_beats": 0.6929547844374343,
+          "dd_ties": 0.0010515247108307045,
+          "ret_beats": 0.8201892744479495
+        },
+        "BOXX + 0.25% vol SPY": {
+          "sharpe_beats": 0.7129337539432177,
+          "sharpe_compared": 951,
+          "dd_beats": 0.6498422712933754,
+          "dd_ties": 0.0010515247108307045,
+          "ret_beats": 0.7097791798107256
+        },
+        "BOXX alone": {
+          "sharpe_beats": 0.7981072555205048,
+          "sharpe_compared": 951,
+          "dd_beats": 0.8138801261829653,
+          "dd_ties": 0.0,
+          "ret_beats": 0.4647739221871714
+        }
+      },
+      "notes": {
+        "Defensive Carry v1.1.0 (live 0.25% vol, cb0ab0eaf890)": "sleeve avg 2.1%, turnover 1.8x/yr",
+        "BOXX + 0.25% vol FinRL DRL Ensemble": "DRL Ensemble sleeve, sleeve avg 2.0%, turnover 1.0x/yr",
+        "BOXX + 0.25% vol FinRL DRL PPO": "DRL PPO sleeve, sleeve avg 2.0%, turnover 1.0x/yr",
+        "BOXX + 0.25% vol FinRL DRL A2C": "DRL A2C sleeve, sleeve avg 2.0%, turnover 1.0x/yr",
+        "BOXX + 0.25% vol FinRL-X ML Stock Selection (equal weight, PIT)": "ML equal-weight (10% cap leaves 30-40% unallocated), sleeve avg 0.8%, turnover 0.9x/yr",
+        "BOXX + 0.25% vol Equal-weight 25 single stocks": "same 25-stock universe 1/N control, sleeve avg 2.0%, turnover 1.0x/yr",
+        "BOXX + 0.25% vol SPY": "SPY sleeve, sleeve avg 1.8%, turnover 1.0x/yr",
         "BOXX alone": "turnover 0.3x/yr"
       }
     }

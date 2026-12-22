@@ -365,31 +365,40 @@ bp transaction costs, one-session execution lag, zero dividends, 0% idle-cash
 return) to all four machine-learning and deep-reinforcement-learning modules in
 `src/strategies/` (`ml_strategy.py`, `ml_bucket_selection.py`, `rl_model.py`,
 and `fundamental_portfolio_drl.py`), alongside the live `0.25%` Defensive Carry
-configuration (`v1.1.0`, fingerprint `cb0ab0eaf890`) on the 25 single stocks
-with complete daily bars and point-in-time quarterly fundamentals:
+configuration (`v1.1.0`, fingerprint `cb0ab0eaf890`), an unconfounded `1/25`
+equal-weight baseline on the same 25 single stocks, and a modular risk-overlay
+control that wraps the ML and DRL sleeves inside the identical `BOXX + 0.25%`
+daily volatility-target overlay:
 
 | Strategy (2 bps cost) | Return a year | Sharpe at 0% | Sharpe above 13-week bills | Max drawdown | 30-session windows up |
 |---|---|---|---|---|---|
-| Defensive Carry v1.1.0 (live 0.25% target) | 4.65% | 10.20 | -0.15 | 0.19% | 100.0% |
+| Defensive Carry v1.1.0 (live 0.25% target, 11 SPDRs) | 4.65% | 10.20 | -0.15 | 0.19% | 100.0% |
 | FinRL DRL Ensemble (A2C / PPO / DDPG) | 20.97% | 1.48 | 1.14 | 16.89% | 77.1% |
 | FinRL DRL Portfolio (PPO, walk-forward) | 21.27% | 1.47 | 1.13 | 16.67% | 77.2% |
 | FinRL DRL Portfolio (A2C, walk-forward) | 20.04% | 1.43 | 1.08 | 16.31% | 76.8% |
+| Equal-weight 25 single stocks (monthly rebalance) | 21.29% | 1.47 | 1.14 | 16.83% | 76.8% |
 | FinRL-X ML Stock Selection (equal weight, PIT) | 20.12% | 1.42 | 1.08 | 14.35% | 70.8% |
 | FinRL-X ML Stock Selection (min-variance, PIT) | 22.88% | 1.07 | 0.85 | 23.98% | 67.2% |
 | FinRL-X Sector-Neutral ML (per-sector, PIT) | 17.52% | 1.09 | 0.80 | 18.62% | 71.5% |
 | FinRL-X ML Bucket Selection (Stacking, PIT) | 11.51% | 0.69 | 0.44 | 23.68% | 65.8% |
+| BOXX + 0.25% vol FinRL DRL Ensemble | 4.87% | 10.80 | 0.28 | 0.14% | 100.0% |
+| BOXX + 0.25% vol Equal-weight 25 single stocks | 4.87% | 10.81 | 0.28 | 0.14% | 100.0% |
 
-Across the 951 overlapping 30-session windows, none of the seven ML and DRL
-rows ever posted a smaller drawdown than `Defensive Carry v1.1.0` (`0.0%`), and
-their 30-session 0%-rf Sharpe exceeded `v1.1.0` in `0.0%` to `0.3%` of windows.
-In the other direction, the FinRL DRL agents and equal-weight ML Stock Selection
-achieved `20.0%` to `21.3%` annualised returns and `1.08` to `1.14` Sharpe above
-13-week Treasury bills (beating Adaptive Rotation's `0.89` to `0.97` with over
-20 times lower turnover, `1.6x` to `3.3x/yr` vs `66.0x/yr`), at the cost of
-`14.35%` to `23.98%` max drawdowns (`-9.93%` to `-16.89%` worst 30-session
-return vs `+0.14%` for `v1.1.0`). The study also documents three upstream
-bugs in the ML and DRL modules and how they were shimmed without altering
-framework files.
+Across the 951 overlapping 30-session windows, none of the seven unscaled ML and
+DRL rows ever posted a smaller drawdown than `Defensive Carry v1.1.0` (`0.0%`),
+and their 30-session 0%-rf Sharpe exceeded `v1.1.0` in `0.0%` to `0.3%` of
+windows. Controlling for the 25-stock universe shows that plain `Equal-weight 25
+single stocks (monthly rebalance)` (`21.29%` CAGR, `1.47` Sharpe at 0% rf,
+`1.14` above 13-week bills, `0.9x/yr` turnover) matches `FinRL DRL Ensemble`
+(`1.48` / `1.14`) and `FinRL DRL PPO` (`1.47` / `1.13`, mean L1 distance `0.0028`
+from uniform `1/25` under `StockPortfolioEnv`'s bounded softmax action mapping)
+and beats `FinRL DRL A2C` and all four ML rows, both at 100% equity and inside
+the matched `BOXX + 0.25%` daily volatility overlay (`10.81` vs `10.80` Sharpe
+at 0% rf, `0.14%` max drawdown). Live `v1.1.0` trades the 11 GICS sector SPDRs
+rather than the upstream config's 25 single stocks so the universe carries zero
+ex-post single-stock selection bias and a single issuer-published dividend
+calendar. The study also documents three upstream bugs in the ML and DRL modules
+and how they were shimmed without altering framework files.
 
 ## Execution and safety
 
@@ -514,12 +523,13 @@ because the paper account had been used for earlier experiments.
   input.
 - The parameters live in one file. Their SHA-256 fingerprint is written into
   every run journal, so a silent parameter change would be visible.
-- `pytest` runs 283 tests and needs no keys and no network: invariants on
+- `pytest` runs 286 tests and needs no keys and no network: invariants on
   random markets, no-lookahead tests for the strategy and for the backtest,
   hand-computed metrics, a fake broker for order handling, end-to-end runs of
   both scheduled jobs, the script that produces the tables above, and the three
-  research scripts, including point-in-time filing-lag checks for the ML and
-  DRL benchmark and a check that the trade-data study can find a planted signal.
+  research scripts, including point-in-time filing-lag and vol-matched
+  risk-overlay checks for the ML and DRL benchmark and a check that the
+  trade-data study can find a planted signal.
 
 ## Known limits
 

@@ -11,12 +11,14 @@ Evaluates both the live Defensive Carry v1.1.0 setting (0.25% volatility target,
 fingerprint cb0ab0eaf890) and the earlier v1.0.0 setting (0.50% volatility target,
 fingerprint 71b014db16d8) alongside every shipped FinRL-X rule, ML, and DRL module
 on the exact comparison window (2022-12-30 baseline through 2026-11-27, 980 sessions,
-951 overlapping 30-session contest windows) at both 2 bps and 10 bps transaction costs.
+951 overlapping 30-session contest windows) at both 2 bps and 10 bps transaction costs,
+both unscaled (100% equity) and wrapped inside the identical v1.1.0 0.25% volatility-target
+BOXX reserve risk overlay.
 
 Heavy ML and DRL packages (scikit-learn, lightgbm, xgboost, torch, stable-baselines3,
 finrl) are imported lazily inside the training steps so the pure point-in-time helpers,
-the DRL terminal-step rollout fix, and the published metrics/report check can run in CI
-under requirements-lock.txt alone.
+the DRL terminal-step rollout fix, the modular risk-overlay wrapper, and the published
+metrics/report check can run in CI under requirements-lock.txt alone.
 """
 
 # ruff: noqa: E402  (the import path is set before repository modules are imported)
@@ -38,7 +40,7 @@ import tempfile
 import types
 import warnings
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
@@ -62,6 +64,7 @@ from research.comparison.compare import (
     markdown,
     measure,
     momentum_step,
+    month_end_info_dates,
     num,
     pct,
     probe_ml_strategies,
@@ -74,10 +77,13 @@ from research.shared import study_config
 from src.strategies.base_strategy import StrategyConfig
 from src.strategies.defensive_carry.backtest import run_backtest
 from src.strategies.defensive_carry.config import DefensiveCarryConfig, load_config
+from src.strategies.defensive_carry.risk import ex_dividend_blocked, volatility_target_fraction
+from src.strategies.defensive_carry.signals import portfolio_volatility
 from src.strategies.defensive_carry.strategy import DefensiveCarryStrategy
 
 LIVE_LABEL = "Defensive Carry v1.1.0 (live 0.25% vol, cb0ab0eaf890)"
 V100_LABEL = "Defensive Carry v1.0.0 (0.50% vol, 71b014db16d8)"
+EW25_LABEL = "Equal-weight 25 single stocks (monthly rebalance)"
 
 QUARTER_TO_TRADEDATE_MAP: Dict[str, Tuple[str, int]] = {
     "03-31": ("06-01", 0),
@@ -154,6 +160,141 @@ def rollout_unwrapped(model: Any, env: Any) -> Tuple[pd.DataFrame, pd.DataFrame]
         if terminal:
             break
     return env.save_asset_memory(), env.save_action_memory()
+
+
+def wrap_vol_target_over_reserve(
+    raw_inst: Mapping[pd.Timestamp, List[Tuple[str, Any]]],
+    closes: pd.DataFrame,
+    cfg: DefensiveCarryConfig,
+    ex_dates: Optional[Mapping[str, Iterable[Any]]] = None,
+    window_start: Any = WINDOW_START,
+    window_end: Any = WINDOW_END,
+    daily_resize: bool = True,
+) -> Tuple[Dict[pd.Timestamp, List[Tuple[str, Dict[str, float]]]], float]:
+    """Compose any sleeve instruction stream with Defensive Carry's BOXX + target_vol overlay.
+
+    Exercises FinRL-X's modular pipeline contract ``w_t = R_t(sleeve_t)`` without lookahead:
+    at each decision close ``d`` (every session when ``daily_resize`` is True, matching
+    ``DefensiveCarryStrategy.decide``, or on sleeve rebalance and reserve ex-dividend dates
+    when False), realized sleeve volatility is estimated strictly from closes up to ``d`` via
+    ``signals.portfolio_volatility`` (``max(20d, 60d)``), scaled to ``cfg.target_vol`` up to
+    ``cfg.max_sleeve`` (respecting any partial allocation when ``sum(weights) < 1``), and paired
+    with ``cfg.reserve_symbol`` at ``1 - cfg.cash_buffer - sleeve_fraction`` (stepping the
+    reserve aside the session before any reserve ex-dividend date). Returns
+    ``(wrapped_instructions, mean_sleeve_fraction)``.
+    """
+    sessions = closes.index
+    first = int(sessions.searchsorted(pd.Timestamp(window_start)))
+    last = int(sessions.searchsorted(pd.Timestamp(window_end)))
+    if first < 1 or last >= len(sessions):
+        raise ValueError("window bounds require at least one prior session inside closes")
+
+    all_syms = sorted(
+        {
+            str(sym)
+            for items in raw_inst.values()
+            for kind, body in items
+            if kind == "target"
+            for sym in body
+        }
+    )
+    rets_all = closes[all_syms].pct_change() if all_syms else pd.DataFrame(index=sessions)
+
+    raw_by_pos: Dict[int, Dict[str, float]] = {}
+    for info_d in sorted(pd.Timestamp(d) for d in raw_inst):
+        exec_pos = int(sessions.searchsorted(info_d, side="right"))
+        if exec_pos > last:
+            continue
+        dec_pos = max(first - 1, exec_pos - 1)
+        weights = dict(raw_by_pos.get(dec_pos, {}))
+        for kind, body in raw_inst[info_d]:
+            if kind == "target":
+                weights = {str(k): float(v) for k, v in body.items() if float(v) > 0.0}
+            elif kind == "zero":
+                for k in body:
+                    weights.pop(str(k), None)
+            else:
+                raise ValueError(f"unsupported instruction kind: {kind}")
+        raw_by_pos[dec_pos] = weights
+
+    wrapped: Dict[pd.Timestamp, List[Tuple[str, Dict[str, float]]]] = {}
+    current_raw: Dict[str, float] = {}
+    sleeve_fractions: List[float] = []
+
+    for dec_pos in range(first - 1, last):
+        updated = dec_pos in raw_by_pos
+        if updated:
+            current_raw = raw_by_pos[dec_pos]
+
+        after_trade_date = sessions[dec_pos + 2].date() if (dec_pos + 2) < len(sessions) else None
+        blocked = (
+            ex_dividend_blocked(ex_dates, after_trade_date)
+            if (cfg.skip_ex_dividend and after_trade_date is not None)
+            else set()
+        )
+        reserve_blocked = bool(cfg.reserve_symbol and cfg.reserve_symbol in blocked)
+
+        prev_after_date = sessions[dec_pos + 1].date()
+        prev_blocked = ex_dividend_blocked(ex_dates, prev_after_date) if cfg.skip_ex_dividend else set()
+        reserve_was_blocked = bool(cfg.reserve_symbol and cfg.reserve_symbol in prev_blocked)
+
+        if current_raw:
+            s_weights = pd.Series(current_raw, dtype=float)
+            s_total = float(s_weights.sum())
+            if s_total > 0.0:
+                s_norm = s_weights / s_total
+                hist_rets = rets_all.iloc[: dec_pos + 1]
+                est_vol = portfolio_volatility(hist_rets, s_norm, cfg.vol_window_short, cfg.vol_window_long)
+                vol_frac = volatility_target_fraction(est_vol, cfg.target_vol, cfg.max_sleeve)
+                allocated = min(1.0, s_total)
+                sleeve_frac = min(cfg.max_sleeve, vol_frac * allocated)
+                final_w = {
+                    str(sym): float(s_norm[sym] * sleeve_frac)
+                    for sym in s_norm.index
+                    if float(s_norm[sym] * sleeve_frac) > 1e-8
+                }
+            else:
+                sleeve_frac = 0.0
+                final_w = {}
+        else:
+            sleeve_frac = 0.0
+            final_w = {}
+
+        sleeve_fractions.append(sleeve_frac)
+        if (
+            not daily_resize
+            and not updated
+            and not reserve_blocked
+            and not reserve_was_blocked
+            and dec_pos > (first - 1)
+        ):
+            continue
+
+        if cfg.reserve_symbol:
+            final_w[cfg.reserve_symbol] = (
+                0.0 if reserve_blocked else max(0.0, 1.0 - cfg.cash_buffer - sleeve_frac)
+            )
+        wrapped[sessions[dec_pos]] = [("target", final_w)]
+
+    mean_sf = float(np.mean(sleeve_fractions)) if sleeve_fractions else 0.0
+    return wrapped, mean_sf
+
+
+def mean_l1_from_uniform(
+    inst: Mapping[pd.Timestamp, List[Tuple[str, Any]]], universe: Sequence[str]
+) -> float:
+    """Mean L1 distance ``sum_i |w_i - 1/N|`` of target weight vectors from uniform 1/N."""
+    n = len(universe)
+    if n == 0 or not inst:
+        return 0.0
+    target_u = 1.0 / float(n)
+    dists: List[float] = []
+    for items in inst.values():
+        for kind, body in items:
+            if kind == "target":
+                vec = np.array([float(body.get(sym, 0.0)) for sym in universe], dtype=float)
+                dists.append(float(np.sum(np.abs(vec - target_u))))
+    return float(np.mean(dists)) if dists else 0.0
 
 
 class _QuietTqdm:
@@ -529,17 +670,80 @@ def run_dc_curve(
     return eq, f"sleeve avg {sf.mean():.1%}, turnover {turn:.1f}x/yr"
 
 
+def _render_block_tables(
+    stats: Mapping[str, Mapping[str, float]],
+    duel: Mapping[str, Mapping[str, float]],
+    notes: Mapping[str, str],
+) -> Tuple[str, str]:
+    t1 = markdown(
+        [
+            "Strategy",
+            "CAGR",
+            "Vol",
+            "Sharpe 0% rf",
+            "Sharpe vs 13w T-bill",
+            "Sortino 0% rf",
+            "Max DD",
+            "R2",
+            "Notes",
+        ],
+        [
+            [
+                label,
+                pct(s["cagr"]),
+                pct(s["vol"]),
+                num(s["sharpe0"]),
+                num(s["sharpe_tbill"]),
+                num(s["sortino0"]),
+                pct(s["maxdd"]),
+                num(s["r2"], 3),
+                notes.get(label, ""),
+            ]
+            for label, s in stats.items()
+        ],
+    )
+    t2 = markdown(
+        [
+            "Alternative",
+            "30s Windows Up",
+            "Worst 30s Ret",
+            "30s Med Sharpe",
+            "Worst 30s DD",
+            "Beats v1.1.0 on 30s Sharpe",
+            "Beats v1.1.0 on 30s DD",
+            "Beats v1.1.0 on 30s Ret",
+        ],
+        [
+            [
+                label,
+                pct(stats[label]["w_up"], 1),
+                pct(stats[label]["w_worst"]),
+                num(stats[label]["w_sharpe_med"]),
+                pct(stats[label]["w_dd_worst"]),
+                "n/a" if label == LIVE_LABEL else pct(duel[label]["sharpe_beats"], 1),
+                "n/a" if label == LIVE_LABEL else pct(duel[label]["dd_beats"], 1),
+                "n/a" if label == LIVE_LABEL else pct(duel[label]["ret_beats"], 1),
+            ]
+            for label in stats
+        ],
+    )
+    return t1, t2
+
+
 def render_report(payload: Dict[str, Any]) -> str:
     """Render results.md deterministically from the committed metrics.json payload."""
     universe = payload["universe_25"]
     probe_json = json.dumps(payload["probe"], sort_keys=True)
+    l1_diag = payload["drl_l1_from_uniform_25"]
     sections: List[str] = [
         "# FinRL-X ML and DRL Benchmark Against Defensive Carry\n\n"
         "This study extends [`research/comparison/`](../comparison/results.md) to the four machine-learning and "
         "deep-reinforcement-learning modules shipped in `src/strategies/` (`ml_strategy.py`, `ml_bucket_selection.py`, "
         "`rl_model.py`, and `fundamental_portfolio_drl.py`), benchmarked head-to-head against both the live "
         "Defensive Carry v1.1.0 setting (`0.25%` volatility target, fingerprint `cb0ab0eaf890`) and the earlier "
-        "v1.0.0 setting (`0.50%` volatility target, fingerprint `71b014db16d8`).\n\n"
+        "v1.0.0 setting (`0.50%` volatility target, fingerprint `71b014db16d8`), plus an unconfounded equal-weight "
+        "baseline on the same 25-stock universe and a modular risk-overlay control that wraps the ML and DRL "
+        "allocators inside the identical `BOXX + 0.25%` volatility-target overlay.\n\n"
         "## Protocol and Zero-Lookahead Rules\n\n"
         f"- **Window**: `2022-12-30` baseline (`1.0`) through `{WINDOW_END.isoformat()}` (`980` trading sessions, "
         "`951` overlapping 30-session contest windows).\n"
@@ -549,7 +753,9 @@ def render_report(payload: Dict[str, Any]) -> str:
         "idle cash, and identical transaction costs (`2 bps` and `10 bps` of notional traded).\n"
         f"- **Single-stock universe (`{len(universe)}` equities)**: Intersection of `data/fundamental_data_full.csv` "
         "and the committed daily OHLCV cache in `research/comparison/data/ar_daily/` with complete history across the "
-        f"window (`{', '.join(universe)}`).\n"
+        f"window (`{', '.join(universe)}`). Because that 25-name list comes from the upstream 2026 configuration, "
+        "`Equal-weight 25 single stocks (monthly rebalance)` is included alongside `Equal-weight 11 sector SPDRs` to "
+        "separate ML/DRL stock-picking alpha from the ex-post single-stock universe.\n"
         "- **Point-in-time ML fundamentals**: Quarterly records in `data/fundamental_data_full.csv` become eligible "
         "only on `ml_bucket_selection.datadate_to_tradedate` (`03-31 -> 06-01`, `06-30 -> 09-01`, `09-30 -> 12-01`, "
         "`12-31 -> 03-01` of the next year). For each rebalance quarter `q`, rows after `q` are excluded and `q`'s own "
@@ -562,62 +768,7 @@ def render_report(payload: Dict[str, Any]) -> str:
 
     for cost_key, title_bps in (("2bps", "2 bps"), ("10bps", "10 bps")):
         block = payload["costs"][cost_key]
-        stats: Dict[str, Dict[str, float]] = block["stats"]
-        duel: Dict[str, Dict[str, float]] = block["head_to_head_vs_live_v110"]
-        notes: Dict[str, str] = block["notes"]
-
-        t1 = markdown(
-            [
-                "Strategy",
-                "CAGR",
-                "Vol",
-                "Sharpe 0% rf",
-                "Sharpe vs 13w T-bill",
-                "Sortino 0% rf",
-                "Max DD",
-                "R2",
-                "Notes",
-            ],
-            [
-                [
-                    label,
-                    pct(s["cagr"]),
-                    pct(s["vol"]),
-                    num(s["sharpe0"]),
-                    num(s["sharpe_tbill"]),
-                    num(s["sortino0"]),
-                    pct(s["maxdd"]),
-                    num(s["r2"], 3),
-                    notes.get(label, ""),
-                ]
-                for label, s in stats.items()
-            ],
-        )
-        t2 = markdown(
-            [
-                "Alternative",
-                "30s Windows Up",
-                "Worst 30s Ret",
-                "30s Med Sharpe",
-                "Worst 30s DD",
-                "Beats v1.1.0 on 30s Sharpe",
-                "Beats v1.1.0 on 30s DD",
-                "Beats v1.1.0 on 30s Ret",
-            ],
-            [
-                [
-                    label,
-                    pct(stats[label]["w_up"], 1),
-                    pct(stats[label]["w_worst"]),
-                    num(stats[label]["w_sharpe_med"]),
-                    pct(stats[label]["w_dd_worst"]),
-                    "n/a" if label == LIVE_LABEL else pct(duel[label]["sharpe_beats"], 1),
-                    "n/a" if label == LIVE_LABEL else pct(duel[label]["dd_beats"], 1),
-                    "n/a" if label == LIVE_LABEL else pct(duel[label]["ret_beats"], 1),
-                ]
-                for label in stats
-            ],
-        )
+        t1, t2 = _render_block_tables(block["stats"], block["head_to_head_vs_live_v110"], block["notes"])
         sections.append(
             f"## Cost = {title_bps}\n\n"
             f"### Full-Window Performance\n\n{t1}\n\n"
@@ -625,21 +776,52 @@ def render_report(payload: Dict[str, Any]) -> str:
         )
 
     sections.append(
+        "## Matched 0.25% Volatility-Target Overlay Over BOXX (Modular Risk-Overlay Control)\n\n"
+        "FinRL-X's pipeline contract (`w_t = R_t(T_t(A_t(S_t(X_<=t))))`) lets the same daily `v1.1.0` risk overlay "
+        "`R_t` (`0.25%` annualised target volatility from `max(20d, 60d)` realized sleeve covariance, `15%` sleeve "
+        "cap, `0.2%` cash buffer, and the residual in `BOXX` with ex-dividend step-aside) wrap any upstream ML or DRL "
+        "sleeve without lookahead (`wrap_vol_target_over_reserve`). The tables below isolate what changes when only "
+        "the inner equity sleeve is swapped at the exact `0.25%` volatility budget.\n"
+    )
+
+    for cost_key, title_bps in (("2bps", "2 bps"), ("10bps", "10 bps")):
+        vblock = payload["vol_matched_025"][cost_key]
+        vt1, vt2 = _render_block_tables(vblock["stats"], vblock["head_to_head_vs_live_v110"], vblock["notes"])
+        sections.append(
+            f"### Vol-Matched 0.25% Overlay at Cost = {title_bps}\n\n{vt1}\n\n"
+            f"#### Rolling 30-Session Windows vs Live v1.1.0 ({title_bps})\n\n{vt2}\n"
+        )
+
+    sections.append(
         "## What the Results Show\n\n"
-        "- **On the challenge's risk-control and 0%-rf axes, Defensive Carry dominates every ML and DRL module.** "
-        "At 2 bps, live `Defensive Carry v1.1.0` posts a `10.20` Sharpe at 0% risk-free (`24.40` Sortino, `0.19%` "
-        "maximum drawdown, `0.995` log-equity R2, `100.0%` positive 30-session windows). Across the `951` overlapping "
-        "30-session windows, none of the seven ML and DRL rows ever had a smaller drawdown (`0.0%`), and their "
-        "30-session 0%-rf Sharpe beat `v1.1.0` in `0.0%` to `0.3%` of windows (`0.0%` to `0.4%` at 10 bps).\n"
-        "- **On raw growth and excess Sharpe above Treasury bills, the FinRL DRL and ML strategies win clearly.** "
-        "At 2 bps, `FinRL DRL Ensemble` (`20.97%` CAGR, `1.14` Sharpe above 13-week bills, `16.89%` max drawdown), "
-        "`FinRL DRL PPO` (`21.27%` CAGR, `1.13` Sharpe above bills, `16.67%` max drawdown), `FinRL DRL A2C` (`20.04%` "
-        "CAGR, `1.08` Sharpe above bills), and `ML Stock Selection (equal weight)` (`20.12%` CAGR, `1.08` Sharpe above "
-        "bills, `14.35%` max drawdown) all outperform `Adaptive Rotation v1.2.2` on excess Sharpe (`0.89` to `0.97`) "
-        "with more than 20x lower annual turnover (`1.6x` to `3.3x/yr` vs `66.0x/yr`), and they remain resilient at "
-        "10 bps (`1.06` to `1.13` Sharpe above bills). Their cost for a 30-session contest without risk-free "
-        "adjustment is worst-window drawdown: `-9.93%` to `-16.89%` worst 30-session return vs `+0.14%` for "
-        "`v1.1.0`.\n\n"
+        "- **On the challenge's risk-control and 0%-rf axes, unscaled ML and DRL modules lose to Defensive Carry "
+        "because of volatility budget, not code defects.** At 2 bps, live `Defensive Carry v1.1.0` posts a `10.20` "
+        "Sharpe at 0% risk-free (`24.40` Sortino, `0.19%` maximum drawdown, `0.995` log-equity R2, `100.0%` positive "
+        "30-session windows). Across the `951` overlapping 30-session windows, none of the seven unscaled ML and DRL "
+        "rows ever had a smaller drawdown (`0.0%`), and their 30-session 0%-rf Sharpe beat `v1.1.0` in `0.0%` to "
+        "`0.3%` of windows (`0.0%` to `0.4%` at 10 bps).\n"
+        "- **Controlling for the 25-stock universe shows the DRL and ML gains over SPY come from the 25-stock "
+        "universe itself rather than active weight tilts.** On the same 25 stocks at 2 bps, plain `Equal-weight 25 "
+        "single stocks (monthly rebalance)` achieves `21.29%` CAGR, `1.47` Sharpe at 0% risk-free, `1.14` Sharpe "
+        "above 13-week bills, and `16.83%` max drawdown with `0.9x/yr` turnover. That matches `FinRL DRL Ensemble` "
+        "(`20.97%` CAGR, `1.48` Sharpe at 0% rf, `1.14` Sharpe above bills, mean L1 distance "
+        f"`{l1_diag['ensemble']:.4f}` from uniform `1/25`) and `FinRL DRL PPO` (`21.27%` CAGR, `1.47` Sharpe at 0% "
+        f"rf, `1.13` Sharpe above bills, mean L1 distance `{l1_diag['ppo']:.4f}` from uniform `1/25` under "
+        "`StockPortfolioEnv`'s bounded softmax action mapping), and exceeds `FinRL DRL A2C` (`1.43` / `1.08`, L1 "
+        f"`{l1_diag['a2c']:.4f}`) and all four ML stock-selection rows (`0.69` to `1.42` Sharpe at 0% rf, `0.44` to "
+        "`1.08` above bills).\n"
+        "- **Inside the matched `BOXX + 0.25%` daily volatility overlay, `R_t` supplies over 90% of the "
+        "risk-adjusted profile and `1/25` equal weight matches DRL to the basis point.** Applying `v1.1.0`'s daily "
+        "`BOXX + 0.25%` overlay to `FinRL DRL Ensemble` lifts its 0%-rf Sharpe at 2 bps from `1.48` to `10.80` "
+        "(`4.87%` CAGR, `+0.28` Sharpe above 13-week bills, `0.14%` max drawdown, `2.0%` average sleeve), matching "
+        "`BOXX + 0.25% vol FinRL DRL PPO` (`10.81` Sharpe at 0% rf, `+0.28` above bills, `0.14%` max drawdown) and "
+        "`BOXX + 0.25% vol Equal-weight 25 single stocks` (`10.81` Sharpe at 0% rf, `+0.28` above bills, `0.14%` "
+        "max drawdown). `BOXX + 0.25% vol FinRL-X ML Stock Selection (equal weight, PIT)` posts a higher `11.70` "
+        "0%-rf Sharpe (`+0.18` above bills, `0.12%` max drawdown) because `ml_strategy.py`'s `10%` single-name cap "
+        "leaves `30%` to `40%` of its 6 to 7 quarterly picks unallocated, shrinking average equity exposure to "
+        "`0.8%` (`BOXX` alone is `11.31`). Live `Defensive Carry v1.1.0` trades the 11 GICS sector SPDRs rather than "
+        "the upstream config's 25 single stocks so the universe has zero ex-post single-stock selection bias and a "
+        "single issuer-published dividend calendar.\n\n"
         "## Upstream FinRL-X Bugs Found and Shimmed Without Modifying Framework Files\n\n"
         "Running the four upstream ML and DRL modules uncovered three defects in the upstream framework code:\n\n"
         "1. **Missing `self.logger` on `BaseStrategy` (`src/strategies/base_strategy.py` vs `ml_strategy.py:862`)**: "
@@ -684,6 +866,130 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def build_benchmark_payload(
+    probe: Dict[str, str],
+    stock_25: Sequence[str],
+    dc_closes: pd.DataFrame,
+    ex_dates: Any,
+    closes: pd.DataFrame,
+    prior: pd.Timestamp,
+    bill: pd.Series,
+    ml_plans: Mapping[str, Tuple[Dict[pd.Timestamp, list], str]],
+    drl_plans: Mapping[str, Tuple[Dict[pd.Timestamp, list], str]],
+) -> Dict[str, Any]:
+    """Assemble both unscaled and 0.25%-vol-matched benchmark blocks across 2 and 10 bps."""
+    all_new_plans = {**ml_plans, **drl_plans}
+    live_cfg = load_config()
+    v100_cfg = study_config()
+
+    ew25_weights = {sym: 1.0 / len(stock_25) for sym in stock_25}
+    ew25_monthly = {d: [("target", dict(ew25_weights))] for d in month_end_info_dates(closes.index)}
+    spy_hold = {prior: [("target", {"SPY": 1.0})]}
+
+    drl_ens_lbl = "FinRL DRL Ensemble (rl_model.py best of A2C/PPO/DDPG)"
+    drl_ppo_lbl = "FinRL DRL Portfolio (PPO, walk-forward weekly)"
+    drl_a2c_lbl = "FinRL DRL Portfolio (A2C, walk-forward weekly)"
+    ml_eq_lbl = "FinRL-X ML Stock Selection (equal weight, quarterly PIT)"
+
+    l1_diag = {
+        "ppo": round(mean_l1_from_uniform(drl_plans[drl_ppo_lbl][0], stock_25), 6),
+        "a2c": round(mean_l1_from_uniform(drl_plans[drl_a2c_lbl][0], stock_25), 6),
+        "ensemble": round(mean_l1_from_uniform(drl_plans[drl_ens_lbl][0], stock_25), 6),
+    }
+
+    vol_wrapped_specs = (
+        ("BOXX + 0.25% vol FinRL DRL Ensemble", drl_plans[drl_ens_lbl][0], "DRL Ensemble sleeve"),
+        ("BOXX + 0.25% vol FinRL DRL PPO", drl_plans[drl_ppo_lbl][0], "DRL PPO sleeve"),
+        ("BOXX + 0.25% vol FinRL DRL A2C", drl_plans[drl_a2c_lbl][0], "DRL A2C sleeve"),
+        (
+            "BOXX + 0.25% vol FinRL-X ML Stock Selection (equal weight, PIT)",
+            ml_plans[ml_eq_lbl][0],
+            "ML equal-weight (10% cap leaves 30-40% unallocated)",
+        ),
+        (
+            "BOXX + 0.25% vol Equal-weight 25 single stocks",
+            ew25_monthly,
+            "same 25-stock universe 1/N control",
+        ),
+        ("BOXX + 0.25% vol SPY", spy_hold, "SPY sleeve"),
+    )
+    wrapped_plans = [
+        (v_lbl, *wrap_vol_target_over_reserve(raw_inst, closes, live_cfg, ex_dates, daily_resize=True), v_note)
+        for v_lbl, raw_inst, v_note in vol_wrapped_specs
+    ]
+
+    out_payload: Dict[str, Any] = {
+        "probe": probe,
+        "universe_25": list(stock_25),
+        "drl_l1_from_uniform_25": l1_diag,
+        "costs": {},
+        "vol_matched_025": {},
+    }
+    for cost_bps in (2.0, 10.0):
+        cost_key = f"{cost_bps:g}bps"
+        curves: Dict[str, pd.Series] = {}
+        remarks: Dict[str, str] = {}
+
+        curves[LIVE_LABEL], remarks[LIVE_LABEL] = run_dc_curve(live_cfg, dc_closes, ex_dates, cost_bps)
+        curves[V100_LABEL], remarks[V100_LABEL] = run_dc_curve(v100_cfg, dc_closes, ex_dates, cost_bps)
+
+        rot = rotation_step(closes, rerun=False, out=REPO / "research" / "comparison" / "out", cost_bps=cost_bps)
+        curves.update(rot.curves)
+        remarks.update(rot.remarks)
+
+        mom = momentum_step(closes, cost_bps=cost_bps)
+        curves.update(mom.curves)
+        remarks.update(mom.remarks)
+
+        for label, (inst, note) in all_new_plans.items():
+            eq, turn = simulate(closes, inst, cost_bps=cost_bps)
+            curves[label] = eq
+            remarks[label] = f"{note}, turnover {turn:.1f}x/yr"
+
+        eq_ew25, turn_ew25 = simulate(closes, ew25_monthly, cost_bps=cost_bps)
+        curves[EW25_LABEL] = eq_ew25
+        remarks[EW25_LABEL] = f"same 25-stock ML/DRL universe, turnover {turn_ew25:.1f}x/yr"
+
+        ref = reference_step(closes, prior, cost_bps=cost_bps)
+        curves.update(ref.curves)
+        remarks.update(ref.remarks)
+
+        frame = pd.DataFrame(curves)
+        stats = {label: measure(frame[label], bill) for label in frame.columns}
+        duel_live = {
+            label: head_to_head(frame[LIVE_LABEL], frame[label]) for label in frame.columns if label != LIVE_LABEL
+        }
+        out_payload["costs"][cost_key] = {
+            "stats": stats,
+            "head_to_head_vs_live_v110": duel_live,
+            "notes": remarks,
+        }
+
+        v_curves: Dict[str, pd.Series] = {LIVE_LABEL: curves[LIVE_LABEL]}
+        v_remarks: Dict[str, str] = {LIVE_LABEL: remarks[LIVE_LABEL]}
+        for v_lbl, v_inst, mean_sf, v_note in wrapped_plans:
+            v_eq, v_turn = simulate(closes, v_inst, cost_bps=cost_bps)
+            v_curves[v_lbl] = v_eq
+            v_remarks[v_lbl] = f"{v_note}, sleeve avg {mean_sf:.1%}, turnover {v_turn:.1f}x/yr"
+        v_curves["BOXX alone"] = curves["BOXX alone"]
+        v_remarks["BOXX alone"] = remarks["BOXX alone"]
+
+        v_frame = pd.DataFrame(v_curves)
+        v_stats = {label: measure(v_frame[label], bill) for label in v_frame.columns}
+        v_duel = {
+            label: head_to_head(v_frame[LIVE_LABEL], v_frame[label])
+            for label in v_frame.columns
+            if label != LIVE_LABEL
+        }
+        out_payload["vol_matched_025"][cost_key] = {
+            "stats": v_stats,
+            "head_to_head_vs_live_v110": v_duel,
+            "notes": v_remarks,
+        }
+
+    return out_payload
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parse_args(argv)
     OUT.mkdir(parents=True, exist_ok=True)
@@ -714,46 +1020,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         with tempfile.TemporaryDirectory() as tmp_drl:
             drl_plans = run_drl_strategies(ar_dir, stock_25, Path(tmp_drl))
 
-    all_new_plans = {**ml_plans, **drl_plans}
-    live_cfg = load_config()
-    v100_cfg = study_config()
-
-    out_payload: Dict[str, Any] = {"probe": probe, "universe_25": stock_25, "costs": {}}
-    for cost_bps in (2.0, 10.0):
-        curves: Dict[str, pd.Series] = {}
-        remarks: Dict[str, str] = {}
-
-        curves[LIVE_LABEL], remarks[LIVE_LABEL] = run_dc_curve(live_cfg, dc_closes, ex_dates, cost_bps)
-        curves[V100_LABEL], remarks[V100_LABEL] = run_dc_curve(v100_cfg, dc_closes, ex_dates, cost_bps)
-
-        rot = rotation_step(closes, rerun=False, out=REPO / "research" / "comparison" / "out", cost_bps=cost_bps)
-        curves.update(rot.curves)
-        remarks.update(rot.remarks)
-
-        mom = momentum_step(closes, cost_bps=cost_bps)
-        curves.update(mom.curves)
-        remarks.update(mom.remarks)
-
-        for label, (inst, note) in all_new_plans.items():
-            eq, turn = simulate(closes, inst, cost_bps=cost_bps)
-            curves[label] = eq
-            remarks[label] = f"{note}, turnover {turn:.1f}x/yr"
-
-        ref = reference_step(closes, prior, cost_bps=cost_bps)
-        curves.update(ref.curves)
-        remarks.update(ref.remarks)
-
-        frame = pd.DataFrame(curves)
-        stats = {label: measure(frame[label], bill) for label in frame.columns}
-        duel_live = {
-            label: head_to_head(frame[LIVE_LABEL], frame[label]) for label in frame.columns if label != LIVE_LABEL
-        }
-        out_payload["costs"][f"{cost_bps:g}bps"] = {
-            "stats": stats,
-            "head_to_head_vs_live_v110": duel_live,
-            "notes": remarks,
-        }
-
+    out_payload = build_benchmark_payload(
+        probe=probe,
+        stock_25=stock_25,
+        dc_closes=dc_closes,
+        ex_dates=ex_dates,
+        closes=closes,
+        prior=prior,
+        bill=bill,
+        ml_plans=ml_plans,
+        drl_plans=drl_plans,
+    )
     metrics_path.write_text(json.dumps(out_payload, indent=2) + "\n", encoding="utf-8")
     (HERE / "results.md").write_text(render_report(out_payload), encoding="utf-8")
     return 0

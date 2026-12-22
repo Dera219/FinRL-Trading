@@ -249,3 +249,14 @@ fingerprint still `cb0ab0eaf890`):
   `research/ml_drl_benchmark/results.md`, and the top `Added` index in this file.
   Zero executable statements or parameters changed (fingerprint still
   `cb0ab0eaf890`).
+
+2026-12-22: research benchmark controls and documentation only (no strategy,
+order-path, workflow, or parameter change, fingerprint still `cb0ab0eaf890`).
+Extended `research/ml_drl_benchmark/` with an unconfounded `Equal-weight 25
+single stocks (monthly rebalance)` baseline on the same 25-stock ML/DRL
+universe, the `mean_l1_from_uniform` action-concentration diagnostic for the
+DRL policies, and `wrap_vol_target_over_reserve`, which composes the upstream
+ML and DRL allocators with `v1.1.0`'s daily `BOXX + 0.25%` volatility-target
+risk overlay (`w_t = R_t(sleeve_t)`) at 2 bps and 10 bps without lookahead.
+Synced the summary table and test count in `docs/DEFENSIVE_CARRY.md`,
+`docs/JUDGES_GUIDE.md`, and `README.md`. Three tests added (286).

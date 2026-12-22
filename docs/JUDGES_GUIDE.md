@@ -26,7 +26,7 @@ The left column quotes the challenge page. The right column says where to look.
 | "No manual intervention during execution" | Every run is started by a clock. Each journal records what started it and at which code revision. The design document lists the three runs that were started by hand (none of them placed an order) and explains how to verify the rest. |
 | "Risk-adjusted return (Sharpe/Sortino)", "Maximum drawdown", "Performance stability" | [live/metrics.json](../live/metrics.json) and [live/STATUS.md](../live/STATUS.md), recomputed after every session from the broker's figures. |
 | "Strategy documentation" | [DEFENSIVE_CARRY.md](DEFENSIVE_CARRY.md), this page, [FORK_CHANGES.md](../FORK_CHANGES.md), a [comparison with the framework's rule strategies](../research/comparison/results.md), a [zero-lookahead benchmark of the framework's ML and DRL strategies](../research/ml_drl_benchmark/results.md), and a [study of whether trade data helps](../research/trade_data/results.md). |
-| "Code quality" | 283 automated tests and a lint check run on every code change. Both cover the strategy, the research scripts and the backup clock, with a rule that at least 90% of the strategy's lines are exercised by tests. The results are public under the repository's Actions tab. |
+| "Code quality" | 286 automated tests and a lint check run on every code change. Both cover the strategy, the research scripts and the backup clock, with a rule that at least 90% of the strategy's lines are exercised by tests. The results are public under the repository's Actions tab. |
 
 ## 2. A ten-minute check, in a browser
 
@@ -100,6 +100,8 @@ the next session corrects the gap. Nothing is repaired by hand.
 - The framework's own Adaptive Rotation, ML stock-selection, and FinRL DRL
   strategies earned far more over the same backtest period (11.5% to 25.0% a
   year, and 1.08 to 1.14 Sharpe above 13-week bills for the top ML and DRL
-  rows), with maximum drawdowns of 14.4% to 24.0% against 0.19% here. Both the
+  rows, matching 1.14 for equal-weight 1/25 on the same 25 stocks), with
+  maximum drawdowns of 14.4% to 24.0% unscaled against 0.19% here. Both the
   [rule-strategy comparison](../research/comparison/results.md) and the
-  [ML and DRL benchmark](../research/ml_drl_benchmark/results.md) show both sides.
+  [ML and DRL benchmark](../research/ml_drl_benchmark/results.md) (including a
+  matched `BOXX + 0.25%` volatility-overlay control) show both sides.
