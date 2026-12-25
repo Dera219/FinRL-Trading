@@ -4,12 +4,12 @@ Session 9 of 30. Strategy `defensive_carry` v1.1.0, config `cb0ab0eaf890`.
 
 | | |
 |---|---|
-| Equity | $99,999.50 (provisional) |
+| Equity | $99,999.50 |
 | Day | +0.025% |
 | Since start | +0.145% (from $99,854.64) |
 | Drawdown now / max | 0.000% / 0.024% |
 | Sharpe (0% risk-free) | 13.45 |
-| Sharpe (net of the reserve's yield) | 2.42 |
+| Sharpe (net of the reserve's yield) | 4.98 |
 | Sortino | 43.18 |
 | Annualised volatility | 0.30% |
 | Days up | 78% |
