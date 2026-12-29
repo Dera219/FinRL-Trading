@@ -1,0 +1,94 @@
+{
+  "account_before": {
+    "cash": 249.84,
+    "equity": 100033.97,
+    "positions": {
+      "BOXX": 819.098557,
+      "XLC": 1.935981,
+      "XLE": 3.01904,
+      "XLF": 5.077367,
+      "XLP": 3.24844,
+      "XLRE": 7.480035,
+      "XLV": 1.476463,
+      "XLY": 1.869607
+    }
+  },
+  "code_revision": "334b3433b607585518ae15e6724578bc0e30d6ec",
+  "config_fingerprint": "cb0ab0eaf890ae553a4e34fbe50a02bdcf3d39d72ed8f3e3c042bbfc73ad6061",
+  "decision": {
+    "as_of": "2026-12-28",
+    "blocked": [],
+    "drawdown": 0.0,
+    "drawdown_level": "normal",
+    "eligible": {
+      "XLB": false,
+      "XLC": true,
+      "XLE": true,
+      "XLF": true,
+      "XLI": false,
+      "XLK": false,
+      "XLP": true,
+      "XLRE": true,
+      "XLU": false,
+      "XLV": true,
+      "XLY": true
+    },
+    "estimated_vol": 0.143526,
+    "sleeve_fraction": 0.017418,
+    "sleeve_weights": {
+      "XLB": 0.0,
+      "XLC": 0.125658,
+      "XLE": 0.108421,
+      "XLF": 0.156708,
+      "XLI": 0.0,
+      "XLK": 0.0,
+      "XLP": 0.155198,
+      "XLRE": 0.181873,
+      "XLU": 0.0,
+      "XLV": 0.148458,
+      "XLY": 0.123683
+    },
+    "vol_fraction": 0.017418,
+    "weights": {
+      "BOXX": 0.980582,
+      "XLB": 0.0,
+      "XLC": 0.002189,
+      "XLE": 0.001889,
+      "XLF": 0.00273,
+      "XLI": 0.0,
+      "XLK": 0.0,
+      "XLP": 0.002703,
+      "XLRE": 0.003168,
+      "XLU": 0.0,
+      "XLV": 0.002586,
+      "XLY": 0.002154
+    }
+  },
+  "dry_run": false,
+  "message": "every position is inside its band",
+  "plan": [],
+  "prices": {
+    "BOXX": 119.61,
+    "XLC": 116.53,
+    "XLE": 62.875,
+    "XLF": 55.905,
+    "XLP": 88.685,
+    "XLRE": 44.96,
+    "XLV": 180.81,
+    "XLY": 118.34
+  },
+  "run_at": "2026-12-29T15:20:36Z",
+  "seed": 20261130,
+  "session": "2026-12-29",
+  "started_by": {
+    "actor": "Dera219",
+    "event": "workflow_dispatch",
+    "origin": "backup-timer",
+    "run_attempt": "1",
+    "run_id": "52551005154",
+    "workflow": "paper-trade"
+  },
+  "status": "no_trade_needed",
+  "strategy": "defensive_carry",
+  "version": "1.1.0"
+}
